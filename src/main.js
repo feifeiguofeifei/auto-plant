@@ -14,6 +14,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
 
 import { createTextures } from './core/textures.js';
 import { createMaterials } from './core/materials.js';
@@ -40,6 +42,38 @@ const SOLID_VIEWS = {
   energy: { pos: [-292, 78, -20], target: [-479, 7, -186], fov: 42 },
 };
 
+// Loop-free edge AA (7 taps, no dynamic loops → no D3D shader-info warnings, ~0.3 ms on iGPU).
+// Replaces costly 4x MSAA on the HDR target; softens high-contrast silhouette edges only.
+const LiteAAShader = {
+  uniforms: { tDiffuse: { value: null }, resolution: { value: new THREE.Vector2(1 / 1600, 1 / 900) } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: [
+    'uniform sampler2D tDiffuse; uniform vec2 resolution; varying vec2 vUv;',
+    'float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }',
+    'void main() {',
+    '  vec2 px = resolution;',
+    '  vec3 c = texture2D(tDiffuse, vUv).rgb;',
+    '  vec3 l = texture2D(tDiffuse, vUv - vec2(px.x, 0.0)).rgb;',
+    '  vec3 r = texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb;',
+    '  vec3 d = texture2D(tDiffuse, vUv - vec2(0.0, px.y)).rgb;',
+    '  vec3 u = texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb;',
+    '  float lc = lum(c), ll = lum(l), lr = lum(r), ld = lum(d), lu = lum(u);',
+    '  float ex = abs(ll + lr - 2.0 * lc);',
+    '  float ey = abs(ld + lu - 2.0 * lc);',
+    '  float edge = max(ex, ey) + 0.5 * min(ex, ey);',
+    '  vec2 dir = vec2(lr - ll, lu - ld);',
+    '  float dl = max(length(dir), 1e-4);',
+    '  dir /= dl;',
+    '  vec2 o1 = vec2(-dir.y, dir.x) * px * 1.25;',
+    '  vec3 s1 = texture2D(tDiffuse, vUv + o1).rgb;',
+    '  vec3 s2 = texture2D(tDiffuse, vUv - o1).rgb;',
+    '  vec3 s3 = (s1 + s2) * 0.5;',
+    '  float w = clamp((edge - 0.035) * 2.4, 0.0, 0.55);',
+    '  gl_FragColor = vec4(mix(c, s3, w), 1.0);',
+    '}',
+  ].join('\n'),
+};
+
 const state = {
   zone: 'overview', equip: null, cutaway: true, time: 'day',
   started: false, soundOn: false,
@@ -48,7 +82,9 @@ const state = {
 };
 
 let renderer, scene, camera, controls, composer, bloom, lighting, sky, mats, T, world, ctx, sparks, drift, audio, hud;
-let frameWin = { t: 0, n: 0, degraded: false };
+let frameWin = { t: 0, n: 0, level: 0 };
+let shadowClock = 1, shadowFrame = 0, shadowForced = true;
+let lodDetailOn = true; const lodObjects = [];
 let timeToastTimer = 0;
 let pixelRatio = 1;
 
@@ -126,6 +162,7 @@ function updateZoneVisibility(forceAll = false) {
 function showAllZones() { if (world && world.zones) for (const k of Object.keys(world.zones)) world.zones[k].group.visible = true; }
 
 function setCutaway(cut) {
+  shadowForced = true;
   state.cutaway = cut;
   world.setCutaway(cut);
   hud.setMode(cut);
@@ -198,6 +235,7 @@ function toggleMode() {
 }
 
 function setTime(mode) {
+  shadowForced = true;
   state.time = mode;
   lighting.setMode(mode);
   hud.setTime(mode);
@@ -270,6 +308,10 @@ async function boot() {
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // The sun is static and the shadow frustum covers the whole plant: re-render the 2048 shadow map
+  // at ~7 Hz (faster during time-of-day cross-fades) instead of rendering every caster twice per frame.
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -292,16 +334,25 @@ async function boot() {
   T = createTextures(renderer.capabilities.getMaxAnisotropy());
   mats = createMaterials(T);
 
-  const samples = pixelRatio > 1.25 ? 2 : 4;
+  // HDR half-float target WITHOUT MSAA: multisampled HalfFloat targets were the single biggest GPU cost
+  // (assembly 29→57 fps, quality 37→60 fps in headless Edge/iGPU tests). Edges are anti-aliased by cheap FXAA below.
+  const samples = 0;
   const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples });
   composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(pixelRatio);
   composer.setSize(innerWidth, innerHeight);
   composer.addPass(new RenderPass(scene, camera));
   bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.22, 0.55, 1.02);
+  // UnrealBloomPass already works at half res internally; run its blur chain at half of that (quarter-res)
+  // so the bloom stays visually identical at 1080p while cutting bloom pixel cost 4x.
+  { const bloomSetSize = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => bloomSetSize(Math.max(2, Math.round(w * 0.5)), Math.max(2, Math.round(h * 0.5))); }
   composer.__bloomPass = bloom;
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+  const fxaaPass = new ShaderPass(LiteAAShader);
+  fxaaPass.material.uniforms.resolution.value.set(1 / (innerWidth * pixelRatio), 1 / (innerHeight * pixelRatio));
+  composer.addPass(fxaaPass);
+  composer.__fxaa = fxaaPass;
 
   lighting = createLighting({ scene, renderer, sky, mats, composer, center: new THREE.Vector3(70, 0, -10), shadowSize: isHandheld ? 1024 : 2048 });
 
@@ -313,13 +364,17 @@ async function boot() {
   ctx = { root, mats, T, lighting, updatables: [], sparks, drift, motions: [] };
 
   try {
-    world = await buildWorld(ctx, (label, pct) => hud.loaderProgress(label, pct));
+    const bootT = performance.now(); let stepT = bootT; window.__bootlog = [];
+    world = await buildWorld(ctx, (label, pct) => { const now = performance.now(); window.__bootlog.push([label.slice(0, 16), Math.round(now - stepT)]); stepT = now; hud.loaderProgress(label, pct); });
+    window.__bootlog.push(['world total', Math.round(performance.now() - bootT)]);
   } catch (e) {
     console.error(e);
     hud.loaderFail('场景构建失败：' + (e && e.message ? e.message : e));
     return;
   }
 
+  setupDetailLOD(root);
+  camera.layers.set(0); lodDetailOn = false;
   audio = createAmbientAudio();
   lighting.setMode('day', true);
   hud.setTime('day');
@@ -350,7 +405,7 @@ async function boot() {
   window.__plant = {
     applyZone, selectEquip, clearEquip, toggleMode, cycleTime, startTour, stopTour, setTime, flyTo,
     getState: () => ({ zone: state.zone, equip: state.equip, cutaway: state.cutaway, time: state.time, tour: state.tour.active, started: state.started, cam: camera.position.toArray(), target: controls.target.toArray(), fov: camera.fov }),
-    renderer, controls, camera, world, lighting, ctx,
+    renderer, composer, bloom, controls, camera, world, lighting, ctx,
     motions: () => ctx.motions.map((m) => { let v = null; try { v = m.probe(); } catch (e) { v = null; } return { zone: m.zone, name: m.name, value: typeof v === 'number' ? +v.toFixed(4) : v }; }),
   };
   lastTime = performance.now();
@@ -384,6 +439,10 @@ function bindEvents() {
   canvas.addEventListener('wheel', () => { if (state.tour.active) stopTour(false); }, { capture: true, passive: true });
 }
 
+function syncFXAA() {
+  const fx = composer && composer.__fxaa; if (!fx) return;
+  fx.material.uniforms.resolution.value.set(1 / Math.max(1, innerWidth * pixelRatio), 1 / Math.max(1, innerHeight * pixelRatio));
+}
 function onResize() {
   if (!renderer) return;
   const w = innerWidth, h = innerHeight;
@@ -391,19 +450,61 @@ function onResize() {
   renderer.setSize(w, h);
   composer.setSize(w, h);
   bloom.setSize(w, h);
+  syncFXAA();
 }
 
+function applyRenderScale(pr) {
+  if (!renderer) return;
+  pixelRatio = pr;
+  renderer.setPixelRatio(pr); composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight); syncFXAA();
+  if (pr <= 1.01 && lighting && lighting.sun.shadow.mapSize.x > 1024) {
+    lighting.sun.shadow.mapSize.set(1024, 1024);
+    if (lighting.sun.shadow.map) { lighting.sun.shadow.map.dispose(); lighting.sun.shadow.map = null; }
+    shadowForced = true;
+  }
+}
+// Graduated adaptive resolution: steps down pixel ratio only while the average frame time stays above budget.
 function degradeQuality() {
-  if (frameWin.degraded || !renderer) return;
-  frameWin.degraded = true;
-  const pr = 1.0;
-  renderer.setPixelRatio(pr); composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight);
-  if (lighting) lighting.sun.shadow.mapSize.set(1024, 1024);
-  console.warn('[AETHER] Adaptive quality: pixel ratio lowered to 1.0');
+  if (!renderer) return;
+  const pr = pixelRatio;
+  if (pr <= 0.801) return;
+  const next = pr > 1.02 ? Math.max(1.0, Math.round((pr - 0.25) * 100) / 100) : Math.max(0.8, Math.round((pr - 0.15) * 100) / 100);
+  applyRenderScale(next);
+  frameWin.level++;
+  console.info('[AETHER] Adaptive quality: pixel ratio ' + pr + ' → ' + next);
 }
 
 // ----------------------------------------------------------------------------- projection + loop
 const _v = new THREE.Vector3();
+const _asmCenter = new THREE.Vector3(352, 2, 18);
+const _campusFocus = new THREE.Vector3(80, 0, -10);
+// Far-overview LOD: dynamic small objects live on render layer 1 only. The camera renders layer 0 alone
+// from campus altitude (skipping ~2,000 detail draw calls and their shadow casters) and enables layer 1
+// as soon as a shop is focused or the camera flies within ~430 m of the campus centre.
+function setupDetailLOD(root) {
+  const isLod = (o) => {
+    const u = o.userData || {}; const k = u.kind;
+    if (u.keepInOverviewLod) return false; // cheap lofted test-track cars stay visible as campus life even in far LOD
+    if (k === 'robot' || k === 'worker' || k === 'agv' || k === 'seat' || k === 'car' || u.lodDynamic) return true;
+    return o.name === 'AsmCarrier' || o.name === 'BiwCarrier' || o.name === 'BatteryPack' || o.name === 'eDrive' || o.name === 'moduleRackRow';
+  };
+  // keep campus life (site shuttles, campus cars, walkers, trucks) alive in the overview; LOD only zones & flows
+  for (const k of ['stamping', 'body', 'paint', 'assembly', 'battery', 'logistics', 'quality', 'energy', 'flows']) {
+    const zg = world.zones[k] && world.zones[k].group; if (!zg) continue;
+    zg.traverse((o) => { if (isLod(o)) lodObjects.push(o); });
+  }
+  for (const o of lodObjects) o.traverse((c) => c.layers.set(1));
+}
+function updateDetailLOD() {
+  const near = state.zone !== 'overview' || camera.position.distanceTo(_campusFocus) < 430;
+  if (near !== lodDetailOn) {
+    lodDetailOn = near;
+    camera.layers.set(0);
+    if (near) camera.layers.enable(1);
+    shadowForced = true;
+  }
+  ctx.lodLite = state.zone === 'overview' && !near;
+}
 function projectPoint(pos, w, h) {
   _v.set(pos[0], pos[1], pos[2]);
   const dist = camera.position.distanceTo(_v);
@@ -475,6 +576,7 @@ function tick(now) {
   // world animation
   // updatables share one convention: (absoluteTime, deltaTime)
   ctx.simT = state.worldTime;
+  updateDetailLOD();
   for (const u of ctx.updatables) u(state.worldTime, dt);
   drift.update(dt, state.worldTime);
   sparks.update(dt);
@@ -482,14 +584,19 @@ function tick(now) {
   sky.mesh.position.copy(camera.position);
 
   updateOverlays();
+  // Shadow map throttling: refresh at ~7 Hz (or 20 Hz while the sun/time-of-day or camera preset is transitioning)
+  // Frame-count based throttling avoids the death-spiral where a low fps made the shadow map re-render every second frame.
+  shadowClock += rawDt; shadowFrame++;
+  const shadowEvery = state.tween ? 2 : 6;
+  if (shadowForced || shadowFrame >= shadowEvery || shadowClock > 0.5) { renderer.shadowMap.needsUpdate = true; shadowFrame = 0; shadowClock = 0; shadowForced = false; }
   composer.render();
 
-  // adaptive quality (only after intro)
-  if (state.started && !frameWin.degraded) {
+  // adaptive quality (only after intro): keep interaction smooth on weaker GPUs / high-DPR displays
+  if (state.started && frameWin.level < 5 && rawDt < 0.5) {
     frameWin.t += rawDt; frameWin.n++;
-    if (frameWin.t > 2.5) {
+    if (frameWin.t > 2.4) {
       const avg = frameWin.t / Math.max(1, frameWin.n);
-      if (avg > 0.036 && pixelRatio > 1.01) { degradeQuality(); }
+      if (avg > 0.034) degradeQuality();
       frameWin.t = 0; frameWin.n = 0;
     }
   }

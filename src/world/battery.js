@@ -72,6 +72,7 @@ export function buildBattery(ctx) {
   for (let i = 0; i < NS; i++) {
     const pg = makeBatteryPack({ cover: true });
     pg.position.set(slotX[i], PACK_BASE_Y, zB);
+    pg.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     g.add(pg);
     packs.push({ pg, pack: pg.userData.pack, phase: i / NS, stage: -1 });
   }

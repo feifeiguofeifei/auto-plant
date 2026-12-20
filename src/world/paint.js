@@ -266,7 +266,7 @@ export function buildPaint(ctx) {
   const bodyCars = [];
   const hangerMat = mats.steelDark;
   for (let i = 0; i < 11; i++) {
-    const rootG = new THREE.Group();
+    const rootG = new THREE.Group(); rootG.userData.lodDynamic = true;
     const hanger = new THREE.Mesh(hangerGeo, hangerMat); hanger.castShadow = false; rootG.add(hanger);
     const matCar = new THREE.MeshPhysicalMaterial({ color: 0x9aa2a9, metalness: 0.86, roughness: 0.42, clearcoat: 0.0, clearcoatRoughness: 0.6, envMapIntensity: 1.0 });
     const biw = createBiwCar({ paint: matCar, glass: false, cast: true });

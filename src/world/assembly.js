@@ -374,7 +374,8 @@ export function buildAssembly(ctx) {
       let stage;
       if (local >= STAGE_T) stage = slot; else if (local < MOVE_FRAC) stage = slot; else stage = Math.max(0, slot - 1);
       if (slot === 0) stage = 0;
-      if (stage !== c.stage) { c.stage = stage; c.carData.setStage(stage); }
+      const lite = !!ctx.lodLite;
+      if (stage !== c.stage || lite !== c.lite) { c.stage = stage; c.lite = lite; c.carData.setStage(stage, lite); }
     }
     // ---- IK robots (servo tremble during holds keeps tool live)
     const servo = (seed) => [Math.sin(t * 1.9 + seed) * 0.010, Math.sin(t * 2.3 + seed * 1.7) * 0.008, Math.sin(t * 2.7 + seed * 2.3) * 0.010];

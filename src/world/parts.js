@@ -87,6 +87,14 @@ export function initParts(mats) {
 
 export function kit() { return new Kit(); }
 
+// Draw-call / triangle friendly rounded box: tiny trim & cells become plain boxes,
+// medium parts use a single bevel segment (108 tris instead of 300–588).
+function rbox(w, h, d, seg = 2, r = 0.02) {
+  const mn = Math.min(w, h, d), mx = Math.max(w, h, d);
+  if ((mn < 0.035 && mx < 1.4) || (mx < 0.45 && mn < 0.16)) return new THREE.BoxGeometry(w, h, d);
+  return new RoundedBoxGeometry(w, h, d, 1, r);
+}
+
 export class Kit {
   constructor() { this.buckets = new Map(); }
   mat(m) { const mm = typeof m === 'string' ? (PM[m] || (PM.base && PM.base[m])) : m; if (!mm) throw new Error('parts: unknown material ' + m); return mm; }
@@ -299,32 +307,32 @@ function gridRows(rows) {
 export function makeUnderbody() {
   const k = new Kit();
   // main floor pan stamping + toe board + tunnel
-  k.add('biw', new RoundedBoxGeometry(2.98, 0.055, 1.58, 2, 0.02), 0.28, 0.365, 0);
-  k.add('biw', new RoundedBoxGeometry(0.92, 0.055, 1.50, 2, 0.02), 0.95, 0.49, 0, 0, 0, 0.30);
-  k.add('biw', new RoundedBoxGeometry(2.52, 0.17, 0.32, 2, 0.05), 0.18, 0.46, 0);
-  k.add('biwDark', new RoundedBoxGeometry(2.40, 0.035, 0.24, 2, 0.016), 0.18, 0.555, 0);
-  for (let i = 0; i < 6; i++) k.add('biw', new RoundedBoxGeometry(0.055, 0.028, 0.27, 2, 0.012), -0.92 + i * 0.42, 0.578, 0);
+  k.add('biw', rbox(2.98, 0.055, 1.58, 2, 0.02), 0.28, 0.365, 0);
+  k.add('biw', rbox(0.92, 0.055, 1.50, 2, 0.02), 0.95, 0.49, 0, 0, 0, 0.30);
+  k.add('biw', rbox(2.52, 0.17, 0.32, 2, 0.05), 0.18, 0.46, 0);
+  k.add('biwDark', rbox(2.40, 0.035, 0.24, 2, 0.016), 0.18, 0.555, 0);
+  for (let i = 0; i < 6; i++) k.add('biw', rbox(0.055, 0.028, 0.27, 2, 0.012), -0.92 + i * 0.42, 0.578, 0);
   // floor longitudinal ribs
-  for (const sz of [-1, 1]) for (let r = 0; r < 3; r++) k.add('biwDark', new RoundedBoxGeometry(2.6, 0.028, 0.055, 2, 0.018), 0.12, 0.398, sz * (0.255 + r * 0.19));
+  for (const sz of [-1, 1]) for (let r = 0; r < 3; r++) k.add('biwDark', rbox(2.6, 0.028, 0.055, 2, 0.018), 0.12, 0.398, sz * (0.255 + r * 0.19));
   // seat cross members + bolt bosses
   for (const x of [-0.62, 0.02, 0.52, 0.88]) {
     k.add('biwDark', new THREE.BoxGeometry(0.10, 0.09, 1.56), x, 0.33, 0);
     for (const sz of [-1, 1]) for (const dx of [-0.32, 0.32]) k.add('zinc', new THREE.CylinderGeometry(0.032, 0.032, 0.035, 10), x + dx * (x > 0 ? 0.4 : 1), 0.398, sz * 0.52);
   }
   // rear floor + spare wheel well + seat-back brace
-  k.add('biw', new RoundedBoxGeometry(1.44, 0.055, 1.56, 2, 0.02), -1.30, 0.395, 0);
+  k.add('biw', rbox(1.44, 0.055, 1.56, 2, 0.02), -1.30, 0.395, 0);
   k.add('biw', new THREE.CylinderGeometry(0.39, 0.36, 0.15, 20), -1.76, 0.335, 0);
   k.add('biwDark', new THREE.CylinderGeometry(0.425, 0.425, 0.035, 20), -1.76, 0.412, 0);
-  k.add('biw', new RoundedBoxGeometry(0.09, 0.30, 1.48, 2, 0.03), -0.86, 0.60, 0);
-  k.add('biwDark', new RoundedBoxGeometry(0.07, 0.07, 1.46, 2, 0.02), -2.04, 0.52, 0);
+  k.add('biw', rbox(0.09, 0.30, 1.48, 2, 0.03), -0.86, 0.60, 0);
+  k.add('biwDark', rbox(0.07, 0.07, 1.46, 2, 0.02), -2.04, 0.52, 0);
   // sill inner rockers + jacking points
   for (const sz of [-1, 1]) {
-    k.add('biwDark', new RoundedBoxGeometry(2.76, 0.25, 0.14, 2, 0.03), 0.02, 0.505, sz * 0.865);
-    k.add('biw', new RoundedBoxGeometry(2.58, 0.05, 0.20, 2, 0.018), 0.02, 0.635, sz * 0.865);
+    k.add('biwDark', rbox(2.76, 0.25, 0.14, 2, 0.03), 0.02, 0.505, sz * 0.865);
+    k.add('biw', rbox(2.58, 0.05, 0.20, 2, 0.018), 0.02, 0.635, sz * 0.865);
     for (const x of [-0.90, 0.92]) k.add('zinc', new THREE.CylinderGeometry(0.048, 0.052, 0.06, 10), x, 0.39, sz * 0.88);
     // front longitudinal rail + crash box + flanges
-    k.add('biwDark', new RoundedBoxGeometry(2.15, 0.15, 0.13, 2, 0.03), 1.25, 0.42, sz * 0.44);
-    k.add('biw', new RoundedBoxGeometry(0.46, 0.21, 0.17, 2, 0.03), 2.05, 0.46, sz * 0.44);
+    k.add('biwDark', rbox(2.15, 0.15, 0.13, 2, 0.03), 1.25, 0.42, sz * 0.44);
+    k.add('biw', rbox(0.46, 0.21, 0.17, 2, 0.03), 2.05, 0.46, sz * 0.44);
     for (let i = 0; i < 5; i++) k.add('zinc', new THREE.BoxGeometry(0.13, 0.022, 0.20), 0.42 + i * 0.36, 0.50, sz * 0.44);
     // front shock tower + strut top mount
     k.add('biw', new THREE.CylinderGeometry(0.15, 0.25, 0.30, 16), 1.42, 0.80, sz * 0.70);
@@ -333,24 +341,24 @@ export function makeUnderbody() {
     // front wheelhouse liner
     k.add('biwDarkDS', halfArch(0.455, 0.27), 1.47, 0.37, sz * 0.74);
     // rear rail + tower + wheelhouse + inner quarter
-    k.add('biwDark', new RoundedBoxGeometry(1.38, 0.14, 0.12, 2, 0.03), -1.42, 0.42, sz * 0.46);
+    k.add('biwDark', rbox(1.38, 0.14, 0.12, 2, 0.03), -1.42, 0.42, sz * 0.46);
     k.add('biw', new THREE.CylinderGeometry(0.13, 0.22, 0.30, 16), -1.45, 0.92, sz * 0.68);
     k.add('biwDark', new THREE.CylinderGeometry(0.15, 0.15, 0.04, 16), -1.45, 1.075, sz * 0.68);
     k.add('biwDarkDS', halfArch(0.47, 0.28), -1.47, 0.37, sz * 0.75);
-    k.add('biw', new RoundedBoxGeometry(0.92, 0.52, 0.045, 2, 0.02), -1.50, 0.79, sz * 0.855);
+    k.add('biw', rbox(0.92, 0.52, 0.045, 2, 0.02), -1.50, 0.79, sz * 0.855);
     // rear crash box
-    k.add('biwDark', new RoundedBoxGeometry(0.22, 0.17, 0.15, 2, 0.03), -2.15, 0.49, sz * 0.46);
+    k.add('biwDark', rbox(0.22, 0.17, 0.15, 2, 0.03), -2.15, 0.49, sz * 0.46);
     // battery pack mounting rail
-    k.add('biwDark', new RoundedBoxGeometry(2.25, 0.07, 0.12, 2, 0.02), 0.05, 0.27, sz * 0.62);
+    k.add('biwDark', rbox(2.25, 0.07, 0.12, 2, 0.02), 0.05, 0.27, sz * 0.62);
     for (let i = 0; i < 6; i++) k.add('zinc', new THREE.BoxGeometry(0.10, 0.05, 0.16), -0.9 + i * 0.38, 0.263, sz * 0.62);
   }
   // front / rear bumper beams
-  k.add('alu', new RoundedBoxGeometry(0.12, 0.16, 1.48, 2, 0.03), 2.25, 0.56, 0);
-  k.add('biwDark', new RoundedBoxGeometry(0.12, 0.15, 1.46, 2, 0.03), -2.23, 0.55, 0);
+  k.add('alu', rbox(0.12, 0.16, 1.48, 2, 0.03), 2.25, 0.56, 0);
+  k.add('biwDark', rbox(0.12, 0.15, 1.46, 2, 0.03), -2.23, 0.55, 0);
   // firewall + cowl + heater plenum
-  k.add('biw', new RoundedBoxGeometry(0.06, 0.66, 1.62, 2, 0.02), 0.94, 0.74, 0, 0, 0, 0.06);
-  k.add('biw', new RoundedBoxGeometry(0.36, 0.07, 1.58, 2, 0.025), 0.80, 1.055, 0);
-  k.add('biwDark', new RoundedBoxGeometry(0.20, 0.10, 1.50, 2, 0.02), 0.92, 0.42, 0);
+  k.add('biw', rbox(0.06, 0.66, 1.62, 2, 0.02), 0.94, 0.74, 0, 0, 0, 0.06);
+  k.add('biw', rbox(0.36, 0.07, 1.58, 2, 0.025), 0.80, 1.055, 0);
+  k.add('biwDark', rbox(0.20, 0.10, 1.50, 2, 0.02), 0.92, 0.42, 0);
   // strut brace + brake lines + HV tray
   k.add('alu', new THREE.CylinderGeometry(0.032, 0.032, 1.40, 10), 1.42, 0.948, 0, Math.PI / 2, 0, 0);
   k.add('aluDark', new THREE.BoxGeometry(2.1, 0.03, 0.11), 0.1, 0.302, 0.30);
@@ -407,11 +415,11 @@ export function makeBodySides(paint = null) {
   // roof bows / headers spanning the cabin (stage 2: open top with cross bows visible)
   for (const [x, y, w, h, mat] of [[0.50, 1.575, 0.10, 0.085, 'biwDark'], [0.02, 1.60, 0.055, 0.05, 'biwDark'], [-0.46, 1.605, 0.055, 0.05, 'biwDark'], [-0.94, 1.60, 0.055, 0.05, 'biwDark'], [-1.39, 1.588, 0.10, 0.08, 'biwDark']]) {
     const hw = sideZ(y, x) - 0.035;
-    k.add(mat, new RoundedBoxGeometry(w, h, hw * 2, 2, 0.02), x, y, 0);
+    k.add(mat, rbox(w, h, hw * 2, 2, 0.02), x, y, 0);
   }
   // rear header / tailgate upper frame attachment + front cowl sides
-  k.add('biw', new RoundedBoxGeometry(0.34, 0.05, 1.42, 2, 0.02), 0.60, 1.075, 0);
-  for (const side of [1, -1]) k.add('biwDark', new RoundedBoxGeometry(0.50, 0.06, 0.06, 2, 0.02), 0.78, 1.10, side * 0.70);
+  k.add('biw', rbox(0.34, 0.05, 1.42, 2, 0.02), 0.60, 1.075, 0);
+  for (const side of [1, -1]) k.add('biwDark', rbox(0.50, 0.06, 0.06, 2, 0.02), 0.78, 1.10, side * 0.70);
   return k.build({ name: 'sides' });
 }
 
@@ -497,12 +505,12 @@ export function makeDoor({ front = true, side = 1, paint = null, glass = false, 
   }
   // door handle (flush pull with recess)
   const [hx, hy] = D.handle;
-  k.add('blackGloss', new RoundedBoxGeometry(0.21, 0.032, 0.022, 2, 0.01), hx, hy, side * (sideZ(hy, hx) + out + 0.032));
-  if (paint) k.add(paint, new RoundedBoxGeometry(0.19, 0.045, 0.03, 2, 0.012), hx, hy, side * (sideZ(hy, hx) + out + 0.036));
+  k.add('blackGloss', rbox(0.21, 0.032, 0.022, 2, 0.01), hx, hy, side * (sideZ(hy, hx) + out + 0.032));
+  if (paint) k.add(paint, rbox(0.19, 0.045, 0.03, 2, 0.012), hx, hy, side * (sideZ(hy, hx) + out + 0.036));
   // hinges on leading edge
   const hingeX = front ? 1.085 : -0.125;
   for (const y of [0.58, 0.88]) {
-    k.add('biwDark', new RoundedBoxGeometry(0.085, 0.05, 0.09, 2, 0.02), hingeX, y, side * (sideZ(y, hingeX) + 0.03));
+    k.add('biwDark', rbox(0.085, 0.05, 0.09, 2, 0.02), hingeX, y, side * (sideZ(y, hingeX) + 0.03));
     k.add('chromeDark', new THREE.CylinderGeometry(0.016, 0.016, 0.07, 8), hingeX - (front ? 0.018 : -0.018), y, side * (sideZ(y, hingeX) + 0.055));
   }
   // inner door frame structure (inner panel + side impact beam + window regulator rail)
@@ -557,8 +565,8 @@ export function makeHood(paint = null) {
     const x = lerp(1.03, 2.31, u); const hw = hoodW(u) * 0.84;
     addBeam(k, rib, V3(x, hoodY(x, -hw) - 0.05, -hw), V3(x, hoodY(x, hw) - 0.05, hw), 0.05, 0.04);
   }
-  for (const sz of [-1, 1]) { k.add('biwDark', new RoundedBoxGeometry(0.16, 0.06, 0.07, 2, 0.02), 1.08, 0.965, sz * 0.52); k.add('zinc', new THREE.CylinderGeometry(0.022, 0.022, 0.09, 8), 1.08, 0.99, sz * 0.56); }
-  k.add('blackMatte', new RoundedBoxGeometry(1.05, 0.02, 0.92, 2, 0.01), 1.62, 0.86, 0);
+  for (const sz of [-1, 1]) { k.add('biwDark', rbox(0.16, 0.06, 0.07, 2, 0.02), 1.08, 0.965, sz * 0.52); k.add('zinc', new THREE.CylinderGeometry(0.022, 0.022, 0.09, 8), 1.08, 0.99, sz * 0.56); }
+  k.add('blackMatte', rbox(1.05, 0.02, 0.92, 2, 0.01), 1.62, 0.86, 0);
   // hood emblem on top front
   k.add('chrome', new THREE.CylinderGeometry(0.055, 0.055, 0.015, 18), 2.10, hoodY(2.10, 0) + 0.012, 0);
   return k.build({ name: 'hood' });
@@ -608,17 +616,17 @@ export function makeTailgate({ paint = null, glass = false } = {}) {
     }
   }
   // top spoiler + high-mount stop lamp
-  k.add(body, new RoundedBoxGeometry(0.36, 0.075, 1.50, 2, 0.03), -1.44, 1.645, 0, 0, 0, -0.12);
-  k.add('blackGloss', new RoundedBoxGeometry(0.26, 0.035, 1.42, 2, 0.015), -1.50, 1.607, 0, 0, 0, -0.12);
+  k.add(body, rbox(0.36, 0.075, 1.50, 2, 0.03), -1.44, 1.645, 0, 0, 0, -0.12);
+  k.add('blackGloss', rbox(0.26, 0.035, 1.42, 2, 0.015), -1.50, 1.607, 0, 0, 0, -0.12);
   k.add('ledRed', new THREE.BoxGeometry(0.03, 0.018, 0.62), -1.615, 1.592, 0);
   // black finisher between glass and lower panel
-  k.add('blackGloss', new RoundedBoxGeometry(0.055, 0.075, 1.66, 2, 0.018), -2.045, 1.135, 0);
+  k.add('blackGloss', rbox(0.055, 0.075, 1.66, 2, 0.018), -2.045, 1.135, 0);
   // inner tailgate frame + gas struts + latch
   for (const sz of [-1, 1]) {
     addBeam(k, 'biwDark', V3(-2.06, 1.14, sz * 0.56), V3(-1.52, 1.56, sz * 0.50), 0.05, 0.045);
     addBeam(k, 'zinc', V3(-2.07, 1.18, sz * 0.66), V3(-1.63, 1.50, sz * 0.60), 0.026, 0.026);
   }
-  k.add('biwDark', new RoundedBoxGeometry(0.05, 0.07, 0.86, 2, 0.015), -2.075, 0.80, 0);
+  k.add('biwDark', rbox(0.05, 0.07, 0.86, 2, 0.015), -2.075, 0.80, 0);
   // glass pane (assembled cars)
   if (glass) {
     const gs = solidSheet(14, 8, (u, v) => {
@@ -664,7 +672,7 @@ function buildBiwCanonical(glass) {
     }
   }
   const seamG = seams.build({ name: 'seams', cast: false }); closures.add(seamG); stages.seams = seamG;
-  const fin = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.055, 0.06, 2, 0.02), paint); fin.name = 'fin';
+  const fin = new THREE.Mesh(rbox(0.24, 0.055, 0.06, 2, 0.02), paint); fin.name = 'fin';
   fin.position.set(-1.20, roofY(-1.20, 0) + 0.045, 0); fin.rotation.z = 0.24; closures.add(fin);
   if (glassGroup.children.length === 0) closures.remove(glassGroup);
   // ---- merge into few meshes per material (draw-call optimisation)
@@ -754,11 +762,11 @@ export function makeSuspensionCorner({ front = true, side = 1, wheelStyle = 0 } 
   const k = new Kit();
   // upright / knuckle + hub
   const hub = new THREE.CylinderGeometry(0.085, 0.085, 0.55, 18); hub.rotateX(Math.PI / 2); k.add('aluCast', hub, 0, 0, -0.02);
-  k.add('biwDark', new RoundedBoxGeometry(0.16, 0.30, 0.11, 2, 0.035), 0, 0.06, -0.085);
+  k.add('biwDark', rbox(0.16, 0.30, 0.11, 2, 0.035), 0, 0.06, -0.085);
   // brake disc + hat + caliper (inboard of wheel, visible when wheel removed)
   const disc = new THREE.CylinderGeometry(0.195, 0.195, 0.028, 30); disc.rotateX(Math.PI / 2); k.add('brake', disc, 0, 0, 0.02);
   const hat = new THREE.CylinderGeometry(0.085, 0.09, 0.06, 18); hat.rotateX(Math.PI / 2); k.add('rimDark', hat, 0, 0, 0.035);
-  k.add('caliper', new RoundedBoxGeometry(0.15, 0.085, 0.075, 2, 0.028), -0.115, 0.105, 0.035, 0, 0, 0.72);
+  k.add('caliper', rbox(0.15, 0.085, 0.075, 2, 0.028), -0.115, 0.105, 0.035, 0, 0, 0.72);
   // drive shaft + CV boots
   k.add('steelDark', new THREE.CylinderGeometry(0.024, 0.024, 0.42, 10), 0, 0.0, -0.30, Math.PI / 2, 0, 0);
   for (const zz of [-0.09, -0.50]) {
@@ -819,7 +827,7 @@ export function makeSubframe({ front = true } = {}) {
   const L = front ? 1.10 : 1.00, W = 0.92;
   for (const sz of [-1, 1]) {
     addBeam(k, 'aluDark', V3(-L / 2, 0, sz * W / 2), V3(L / 2, 0, sz * W / 2), 0.09, 0.10);
-    for (const sx of [-0.38, 0.38]) k.add('biwDark', new RoundedBoxGeometry(0.10, 0.12, 0.14, 2, 0.03), sx * L, -0.02, sz * W / 2);
+    for (const sx of [-0.38, 0.38]) k.add('biwDark', rbox(0.10, 0.12, 0.14, 2, 0.03), sx * L, -0.02, sz * W / 2);
     k.add('rubber', new THREE.CylinderGeometry(0.05, 0.055, 0.06, 12), -L / 2 + 0.10, 0.06, sz * W / 2);
     k.add('rubber', new THREE.CylinderGeometry(0.05, 0.055, 0.06, 12), L / 2 - 0.10, 0.06, sz * W / 2);
   }
@@ -827,7 +835,7 @@ export function makeSubframe({ front = true } = {}) {
   // diagonal braces + centre cross member
   addBeam(k, 'aluDark', V3(-L / 2, -0.01, -W / 2), V3(-L / 6, -0.01, W / 2), 0.05, 0.05);
   addBeam(k, 'aluDark', V3(L / 2, -0.01, W / 2), V3(L / 6, -0.01, -W / 2), 0.05, 0.05);
-  k.add('aluDark', new RoundedBoxGeometry(0.16, 0.07, W, 2, 0.025), 0, 0.01, 0);
+  k.add('aluDark', rbox(0.16, 0.07, W, 2, 0.025), 0, 0.01, 0);
   // control arm mounting clevises
   for (const sz of [-1, 1]) for (const sx of [-0.32, 0.32]) { k.add('zinc', new THREE.CylinderGeometry(0.028, 0.028, 0.10, 10), sx * L, 0.0, sz * (W / 2 + 0.06), Math.PI / 2, 0, 0); }
   // steering rack (front) or rear brace
@@ -841,27 +849,27 @@ export function makeSubframe({ front = true } = {}) {
 export function makeBatteryModule() {
   const k = new Kit();
   // module frame / end plates
-  k.add('batteryGrey', new RoundedBoxGeometry(0.30, 0.075, 0.64, 2, 0.012), 0, 0.038, 0);
-  for (const sz of [-1, 1]) k.add('alu', new RoundedBoxGeometry(0.305, 0.155, 0.024, 2, 0.008), 0, 0.082, sz * 0.325);
-  for (const sx of [-1, 1]) k.add('aluDark', new RoundedBoxGeometry(0.016, 0.13, 0.62, 2, 0.006), sx * 0.153, 0.082, 0);
+  k.add('batteryGrey', rbox(0.30, 0.075, 0.64, 2, 0.012), 0, 0.038, 0);
+  for (const sz of [-1, 1]) k.add('alu', rbox(0.305, 0.155, 0.024, 2, 0.008), 0, 0.082, sz * 0.325);
+  for (const sx of [-1, 1]) k.add('aluDark', rbox(0.016, 0.13, 0.62, 2, 0.006), sx * 0.153, 0.082, 0);
   // prismatic cell tops wrapped in blue film (visible between cooling fins)
   for (let i = 0; i < 8; i++) {
     const zc = -0.245 + i * 0.07;
-    k.add('batteryBlue', new RoundedBoxGeometry(0.262, 0.115, 0.062, 2, 0.01), 0, 0.082, zc);
+    k.add('batteryBlue', rbox(0.262, 0.115, 0.062, 2, 0.01), 0, 0.082, zc);
     k.add('cellCan', new THREE.BoxGeometry(0.05, 0.012, 0.032), -0.088, 0.144, zc + 0.012);
     k.add('cellCan', new THREE.BoxGeometry(0.05, 0.012, 0.032), 0.088, 0.144, zc - 0.012);
   }
   // top carrier plate + copper busbars linking adjacent cells
-  k.add('batteryGrey', new RoundedBoxGeometry(0.29, 0.018, 0.60, 2, 0.008), 0, 0.146, 0);
+  k.add('batteryGrey', rbox(0.29, 0.018, 0.60, 2, 0.008), 0, 0.146, 0);
   for (let i = 0; i < 7; i++) {
     const zc = -0.21 + i * 0.07;
     const side = i % 2 ? 1 : -1;
-    k.add('copper', new RoundedBoxGeometry(0.065, 0.012, 0.038, 2, 0.004), side * 0.088, 0.158, zc + 0.034);
+    k.add('copper', rbox(0.065, 0.012, 0.038, 2, 0.004), side * 0.088, 0.158, zc + 0.034);
   }
   // BMS slave board + connector + label
-  k.add('bmsGreen', new RoundedBoxGeometry(0.055, 0.02, 0.22, 2, 0.006), 0.112, 0.158, 0.02);
+  k.add('bmsGreen', rbox(0.055, 0.02, 0.22, 2, 0.006), 0.112, 0.158, 0.02);
   k.add('blackMatte', new THREE.BoxGeometry(0.04, 0.03, 0.05), 0.118, 0.162, -0.12);
-  k.add('zinc', new RoundedBoxGeometry(0.16, 0.008, 0.11, 2, 0.004), -0.04, 0.157, 0.21);
+  k.add('zinc', rbox(0.16, 0.008, 0.11, 2, 0.004), -0.04, 0.157, 0.21);
   // side thermal pad + lifting handles
   for (const sx of [-1, 1]) k.add('coolPlate', new THREE.BoxGeometry(0.012, 0.07, 0.50), sx * 0.158, 0.085, 0);
   return k.build({ name: 'batteryModule' });
@@ -870,20 +878,20 @@ export function makeBatteryModule() {
 // =============================================================================
 // BATTERY PACK (tray + 12 modules + busbars + BMS/HV box + lid), origin bottom
 // =============================================================================
-export function makeBatteryPack({ cover = true, moduleCount = 12 } = {}) {
+function buildBatteryPackRaw({ cover = true, moduleCount = 12 } = {}) {
   const g = new THREE.Group(); g.name = 'BatteryPack';
   const kt = new Kit();
   // tray floor, perimeter frame, mounting flange
-  kt.add('aluDark', new RoundedBoxGeometry(2.32, 0.035, 1.54, 2, 0.012), 0, 0.018, 0);
-  kt.add('alu', new RoundedBoxGeometry(2.36, 0.095, 0.045, 2, 0.014), 0, 0.065, 0.77);
-  kt.add('alu', new RoundedBoxGeometry(2.36, 0.095, 0.045, 2, 0.014), 0, 0.065, -0.77);
-  kt.add('alu', new RoundedBoxGeometry(0.045, 0.095, 1.56, 2, 0.014), 1.17, 0.065, 0);
-  kt.add('alu', new RoundedBoxGeometry(0.045, 0.095, 1.56, 2, 0.014), -1.17, 0.065, 0);
-  kt.add('steelLight', new RoundedBoxGeometry(2.42, 0.022, 1.66, 2, 0.008), 0, 0.114, 0);
+  kt.add('aluDark', rbox(2.32, 0.035, 1.54, 2, 0.012), 0, 0.018, 0);
+  kt.add('alu', rbox(2.36, 0.095, 0.045, 2, 0.014), 0, 0.065, 0.77);
+  kt.add('alu', rbox(2.36, 0.095, 0.045, 2, 0.014), 0, 0.065, -0.77);
+  kt.add('alu', rbox(0.045, 0.095, 1.56, 2, 0.014), 1.17, 0.065, 0);
+  kt.add('alu', rbox(0.045, 0.095, 1.56, 2, 0.014), -1.17, 0.065, 0);
+  kt.add('steelLight', rbox(2.42, 0.022, 1.66, 2, 0.008), 0, 0.114, 0);
   // internal cross beams + cooling plate + coolant ports
   for (const x of [-0.72, -0.24, 0.24, 0.72]) kt.add('aluDark', new THREE.BoxGeometry(0.035, 0.075, 1.48), x, 0.07, 0);
   for (const z of [-0.385, 0, 0.385]) kt.add('aluDark', new THREE.BoxGeometry(2.24, 0.06, 0.035), 0, 0.07, z);
-  kt.add('coolPlate', new RoundedBoxGeometry(2.2, 0.025, 1.40, 2, 0.01), 0, -0.012, 0);
+  kt.add('coolPlate', rbox(2.2, 0.025, 1.40, 2, 0.01), 0, -0.012, 0);
   for (const z of [-0.5, 0.5]) { const p = new THREE.CylinderGeometry(0.032, 0.032, 0.07, 12); p.rotateZ(Math.PI / 2); kt.add('alu', p, 1.20, 0.02, z); kt.add('cyanPipe', new THREE.CylinderGeometry(0.024, 0.024, 0.03, 10), 1.235, 0.02, z, 0, 0, Math.PI / 2); }
   // mounting tabs
   for (const sx of [-0.85, -0.3, 0.3, 0.85]) for (const sz of [-1, 1]) { kt.add('zinc', new THREE.BoxGeometry(0.13, 0.022, 0.10), sx, 0.112, sz * 0.86); kt.add('zinc', new THREE.CylinderGeometry(0.02, 0.02, 0.03, 8), sx, 0.125, sz * 0.86); }
@@ -901,22 +909,22 @@ export function makeBatteryPack({ cover = true, moduleCount = 12 } = {}) {
   // busbars group: copper links between modules + row jumpers
   const kb = new Kit();
   for (let r = 0; r < 2; r++) for (let c = 0; c < 5; c++) {
-    kb.add('copper', new RoundedBoxGeometry(0.075, 0.016, 0.42, 2, 0.005), -0.72 + c * 0.36, 0.288, r === 0 ? 0.405 : -0.405);
-    kb.add('copper', new RoundedBoxGeometry(0.075, 0.016, 0.42, 2, 0.005), -0.72 + c * 0.36, 0.288, r === 0 ? 0.345 : -0.345);
+    kb.add('copper', rbox(0.075, 0.016, 0.42, 2, 0.005), -0.72 + c * 0.36, 0.288, r === 0 ? 0.405 : -0.405);
+    kb.add('copper', rbox(0.075, 0.016, 0.42, 2, 0.005), -0.72 + c * 0.36, 0.288, r === 0 ? 0.345 : -0.345);
   }
-  kb.add('copper', new RoundedBoxGeometry(0.065, 0.016, 0.40, 2, 0.005), -0.66, 0.30, 0.0); // row jumper
-  kb.add('copper', new RoundedBoxGeometry(0.065, 0.016, 0.40, 2, 0.005), 0.72, 0.30, 0.0);
+  kb.add('copper', rbox(0.065, 0.016, 0.40, 2, 0.005), -0.66, 0.30, 0.0); // row jumper
+  kb.add('copper', rbox(0.065, 0.016, 0.40, 2, 0.005), 0.72, 0.30, 0.0);
   const busbars = kb.build({ name: 'busbars' }); g.add(busbars);
   // BMS / HV junction box at front edge
   const kh = new Kit();
-  kh.add('machineDark', new RoundedBoxGeometry(0.22, 0.11, 1.02, 2, 0.03), 1.03, 0.245, 0);
-  kh.add('alu', new RoundedBoxGeometry(0.235, 0.02, 1.04, 2, 0.01), 1.03, 0.31, 0);
+  kh.add('machineDark', rbox(0.22, 0.11, 1.02, 2, 0.03), 1.03, 0.245, 0);
+  kh.add('alu', rbox(0.235, 0.02, 1.04, 2, 0.01), 1.03, 0.31, 0);
   for (const z of [-0.28, 0.28]) {
-    kh.add('orangeHVGloss', new RoundedBoxGeometry(0.12, 0.085, 0.15, 2, 0.025), 1.06, 0.375, z);
-    kh.add('orangeHV', new RoundedBoxGeometry(0.09, 0.03, 0.11, 2, 0.01), 1.06, 0.425, z);
+    kh.add('orangeHVGloss', rbox(0.12, 0.085, 0.15, 2, 0.025), 1.06, 0.375, z);
+    kh.add('orangeHV', rbox(0.09, 0.03, 0.11, 2, 0.01), 1.06, 0.425, z);
     kh.add('copper', new THREE.BoxGeometry(0.035, 0.11, 0.065), 1.02, 0.36, z);
   }
-  kh.add('yellowHV', new RoundedBoxGeometry(0.16, 0.045, 0.22, 2, 0.015), 1.03, 0.338, 0.0);
+  kh.add('yellowHV', rbox(0.16, 0.045, 0.22, 2, 0.015), 1.03, 0.338, 0.0);
   kh.add('ledGreen', new THREE.BoxGeometry(0.028, 0.018, 0.05), 1.145, 0.255, 0.42);
   kh.add('ledRed', new THREE.BoxGeometry(0.028, 0.018, 0.05), 1.145, 0.255, 0.34);
   const hvbox = kh.build({ name: 'hvbox' }); g.add(hvbox);
@@ -932,16 +940,27 @@ export function makeBatteryPack({ cover = true, moduleCount = 12 } = {}) {
     const edge = Math.pow(Math.abs(z / 0.79), 3) * 0.012;
     return V3(x, 0.325 - edge, z);
   }, 0.028); return s.bottom; })());
-  for (const z of [-0.45, -0.15, 0.15, 0.45]) kl.add('rimMat', new RoundedBoxGeometry(2.18, 0.018, 0.075, 2, 0.008), 0, 0.332, z);
+  for (const z of [-0.45, -0.15, 0.15, 0.45]) kl.add('rimMat', rbox(2.18, 0.018, 0.075, 2, 0.008), 0, 0.332, z);
   for (const sx of [-1.1, -0.66, -0.22, 0.22, 0.66, 1.1]) for (const sz of [-0.80, 0.80]) kl.add('zinc', new THREE.CylinderGeometry(0.018, 0.018, 0.03, 8), sx, 0.33, sz);
   for (let i = 0; i < 5; i++) { kl.add('zinc', new THREE.CylinderGeometry(0.018, 0.018, 0.03, 8), -1.19, 0.33, -0.6 + i * 0.3); kl.add('zinc', new THREE.CylinderGeometry(0.018, 0.018, 0.03, 8), 1.19, 0.33, -0.6 + i * 0.3); }
-  kl.add('safetyYellow', new RoundedBoxGeometry(0.30, 0.012, 0.19, 2, 0.004), -0.52, 0.346, 0.42);
-  kl.add('blackMatte', new RoundedBoxGeometry(0.11, 0.016, 0.07, 2, 0.004), -0.52, 0.352, 0.42);
-  kl.add('orangeHVGloss', new RoundedBoxGeometry(0.34, 0.012, 0.08, 2, 0.004), 0.40, 0.346, -0.56);
+  kl.add('safetyYellow', rbox(0.30, 0.012, 0.19, 2, 0.004), -0.52, 0.346, 0.42);
+  kl.add('blackMatte', rbox(0.11, 0.016, 0.07, 2, 0.004), -0.52, 0.352, 0.42);
+  kl.add('orangeHVGloss', rbox(0.34, 0.012, 0.08, 2, 0.004), 0.40, 0.346, -0.56);
   const lidRaw = kl.build({ name: 'lid' }); lidRaw.visible = cover; g.add(lidRaw);
   const flatMods = flattenGroup(modsGroup); flatMods.name = 'modules'; g.remove(modsGroup); g.add(flatMods);
   const lid = flattenGroup(lidRaw); lid.name = 'lid'; lid.visible = cover; g.remove(lidRaw); g.add(lid);
   g.userData.pack = { tray, modulesGroup: flatMods, modules: [], busbars, hvbox, lid };
+  return g;
+}
+
+// Cached battery pack: six packs on the line, AGV payloads and the marriage car all share one geometry set.
+let PACK_TPL = null;
+export function makeBatteryPack({ cover = true, moduleCount = 12 } = {}) {
+  if (!PACK_TPL) PACK_TPL = buildBatteryPackRaw({ cover: true, moduleCount: 12 });
+  const g = PACK_TPL.clone(true);
+  const tray = g.getObjectByName('tray'), modules = g.getObjectByName('modules'), busbars = g.getObjectByName('busbars'), hvbox = g.getObjectByName('hvbox'), lid = g.getObjectByName('lid');
+  lid.visible = cover;
+  g.userData.pack = { tray, modulesGroup: modules, modules: [], busbars, hvbox, lid };
   return g;
 }
 
@@ -957,22 +976,22 @@ export function makeEDrive() {
   for (const sx of [-0.275, 0.195]) {
     const bell = new THREE.CylinderGeometry(0.185, 0.20, 0.055, 20); bell.rotateZ(Math.PI / 2); k.add('aluCast', bell, sx, 0.25, 0);
     k.add('copperW', new THREE.TorusGeometry(0.135, 0.032, 8, 22), sx + (sx < 0 ? -0.04 : 0.04), 0.25, 0, 0, Math.PI / 2, 0);
-    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; k.add('copperW', new RoundedBoxGeometry(0.06, 0.03, 0.035, 2, 0.01), sx + (sx < 0 ? -0.055 : 0.055), 0.25 + Math.sin(a) * 0.17, Math.cos(a) * 0.17, a, 0, 0); }
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; k.add('copperW', rbox(0.06, 0.03, 0.035, 2, 0.01), sx + (sx < 0 ? -0.055 : 0.055), 0.25 + Math.sin(a) * 0.17, Math.cos(a) * 0.17, a, 0, 0); }
   }
   // rotor shaft
   const shaft = new THREE.CylinderGeometry(0.038, 0.038, 0.96, 12); shaft.rotateZ(Math.PI / 2); k.add('steelLight', shaft, 0.08, 0.25, 0);
   // reduction gear housing with ribs + output flanges
-  k.add('aluCast', new RoundedBoxGeometry(0.36, 0.46, 0.40, 2, 0.14), 0.24, 0.24, 0);
-  k.add('aluDark', new RoundedBoxGeometry(0.41, 0.03, 0.42, 2, 0.012), 0.24, 0.30, 0);
+  k.add('aluCast', rbox(0.36, 0.46, 0.40, 2, 0.14), 0.24, 0.24, 0);
+  k.add('aluDark', rbox(0.41, 0.03, 0.42, 2, 0.012), 0.24, 0.30, 0);
   for (const sz of [-1, 1]) { const out = new THREE.CylinderGeometry(0.075, 0.088, 0.18, 14); out.rotateX(Math.PI / 2); k.add('alu', out, 0.24, 0.26, sz * 0.27); k.add('rubber', new THREE.TorusGeometry(0.07, 0.018, 6, 16), 0.24, 0.26, sz * 0.37); }
   // inverter on top with HV orange connectors
-  k.add('machineDark', new RoundedBoxGeometry(0.42, 0.13, 0.46, 2, 0.04), 0.0, 0.52, 0);
-  k.add('alu', new RoundedBoxGeometry(0.36, 0.028, 0.40, 2, 0.01), 0.0, 0.595, 0);
-  for (const sz of [-0.14, 0.14]) { k.add('orangeHVGloss', new RoundedBoxGeometry(0.085, 0.07, 0.11, 2, 0.02), 0.14, 0.64, sz); k.add('orangeHV', new THREE.BoxGeometry(0.07, 0.025, 0.08), 0.14, 0.68, sz); }
+  k.add('machineDark', rbox(0.42, 0.13, 0.46, 2, 0.04), 0.0, 0.52, 0);
+  k.add('alu', rbox(0.36, 0.028, 0.40, 2, 0.01), 0.0, 0.595, 0);
+  for (const sz of [-0.14, 0.14]) { k.add('orangeHVGloss', rbox(0.085, 0.07, 0.11, 2, 0.02), 0.14, 0.64, sz); k.add('orangeHV', new THREE.BoxGeometry(0.07, 0.025, 0.08), 0.14, 0.68, sz); }
   k.add('blackMatte', new THREE.BoxGeometry(0.05, 0.01, 0.20), -0.06, 0.61, 0);
   k.add('safetyYellow', new THREE.CylinderGeometry(0.026, 0.026, 0.03, 10), -0.14, 0.615, 0.14);
   // mounts + cooling ports
-  for (const [mx, mz] of [[-0.14, 0.24], [-0.14, -0.24], [0.36, 0.16], [0.36, -0.16]]) { k.add('aluDark', new RoundedBoxGeometry(0.09, 0.10, 0.08, 2, 0.02), mx, 0.12, mz); k.add('rubber', new THREE.CylinderGeometry(0.032, 0.032, 0.085, 10), mx, 0.07, mz); }
+  for (const [mx, mz] of [[-0.14, 0.24], [-0.14, -0.24], [0.36, 0.16], [0.36, -0.16]]) { k.add('aluDark', rbox(0.09, 0.10, 0.08, 2, 0.02), mx, 0.12, mz); k.add('rubber', new THREE.CylinderGeometry(0.032, 0.032, 0.085, 10), mx, 0.07, mz); }
   for (const sz of [-0.30, 0.30]) { const port = new THREE.CylinderGeometry(0.024, 0.024, 0.06, 10); port.rotateX(Math.PI / 2); k.add('alu', port, -0.13, 0.33, sz); }
   return k.build({ name: 'eDrive' });
 }
@@ -1053,29 +1072,29 @@ export function makeFrontBumper(paint = null) {
   }, 0.042);
   k.add(skin, sheet.top); k.add('biwDark', sheet.bottom); k.add(skin, sheet.rim);
   // lower intake + slats + splitter + side air curtains
-  k.add('blackMatte', new RoundedBoxGeometry(0.10, 0.22, 1.12, 2, 0.05), 2.435, 0.385, 0);
-  for (let i = 0; i < 3; i++) k.add('blackGloss', new RoundedBoxGeometry(0.035, 0.022, 0.98, 2, 0.008), 2.487, 0.33 + i * 0.055, 0);
-  k.add('biwDark', new RoundedBoxGeometry(0.66, 0.035, 1.60, 2, 0.02), 2.13, 0.225, 0);
-  k.add('blackMatte', new RoundedBoxGeometry(0.25, 0.045, 1.64, 2, 0.02), 2.325, 0.222, 0);
+  k.add('blackMatte', rbox(0.10, 0.22, 1.12, 2, 0.05), 2.435, 0.385, 0);
+  for (let i = 0; i < 3; i++) k.add('blackGloss', rbox(0.035, 0.022, 0.98, 2, 0.008), 2.487, 0.33 + i * 0.055, 0);
+  k.add('biwDark', rbox(0.66, 0.035, 1.60, 2, 0.02), 2.13, 0.225, 0);
+  k.add('blackMatte', rbox(0.25, 0.045, 1.64, 2, 0.02), 2.325, 0.222, 0);
   for (const sz of [-1, 1]) {
-    k.add('blackGloss', new RoundedBoxGeometry(0.06, 0.21, 0.13, 2, 0.035), 2.335, 0.40, sz * 0.69, 0, -sz * 0.42, 0);
-    k.add('chromeDark', new RoundedBoxGeometry(0.02, 0.022, 0.17, 2, 0.008), 2.385, 0.335, sz * 0.70, 0, -sz * 0.40, 0);
-    k.add('blackGloss', new RoundedBoxGeometry(0.03, 0.07, 0.22, 2, 0.02), 2.432, 0.65, sz * 0.58, 0, -sz * 0.24, 0);
+    k.add('blackGloss', rbox(0.06, 0.21, 0.13, 2, 0.035), 2.335, 0.40, sz * 0.69, 0, -sz * 0.42, 0);
+    k.add('chromeDark', rbox(0.02, 0.022, 0.17, 2, 0.008), 2.385, 0.335, sz * 0.70, 0, -sz * 0.40, 0);
+    k.add('blackGloss', rbox(0.03, 0.07, 0.22, 2, 0.02), 2.432, 0.65, sz * 0.58, 0, -sz * 0.24, 0);
     for (const pz of [0.26, 0.50]) k.add('chromeDark', new THREE.CylinderGeometry(0.016, 0.016, 0.025, 10), 2.462 * (pz > 0.4 ? 0.997 : 1.0), 0.565, sz * pz * (0.93), 0, 0, Math.PI / 2);
   }
   // radar + camera + plate + tow hook cover
-  k.add('blackGloss', new RoundedBoxGeometry(0.035, 0.10, 0.15, 2, 0.03), 2.46, 0.555, 0);
+  k.add('blackGloss', rbox(0.035, 0.10, 0.15, 2, 0.03), 2.46, 0.555, 0);
   k.add('chromeDark', new THREE.BoxGeometry(0.02, 0.075, 0.115), 2.478, 0.555, 0);
   // closed EV nose panel with light bar
-  k.add('blackGloss', new RoundedBoxGeometry(0.045, 0.085, 0.98, 2, 0.03), 2.44, 0.705, 0);
+  k.add('blackGloss', rbox(0.045, 0.085, 0.98, 2, 0.03), 2.44, 0.705, 0);
   k.add('ledWhite', new THREE.BoxGeometry(0.02, 0.016, 0.86), 2.468, 0.722, 0);
   // plate
   const plateMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.145), new THREE.MeshBasicMaterial({ map: textures().plate, toneMapped: true }));
   plateMesh.position.set(2.50, 0.505, 0); plateMesh.rotation.y = Math.PI / 2; g.add(plateMesh);
-  k.add('blackMatte', new RoundedBoxGeometry(0.025, 0.17, 0.49, 2, 0.015), 2.487, 0.505, 0);
+  k.add('blackMatte', rbox(0.025, 0.17, 0.49, 2, 0.015), 2.487, 0.505, 0);
   k.add('biwDark', new THREE.CylinderGeometry(0.042, 0.042, 0.02, 14), 2.465, 0.46, 0.58, 0, 0, Math.PI / 2);
   // air guides behind bumper corners
-  for (const sz of [-1, 1]) k.add('blackMatte', new RoundedBoxGeometry(0.16, 0.24, 0.05, 2, 0.02), 2.26, 0.45, sz * 0.62, 0, sz * 0.2, 0);
+  for (const sz of [-1, 1]) k.add('blackMatte', rbox(0.16, 0.24, 0.05, 2, 0.02), 2.26, 0.45, sz * 0.62, 0, sz * 0.2, 0);
   g.add(k.build({ name: 'fbKit' }));
   return g;
 }
@@ -1094,22 +1113,22 @@ export function makeRearBumper(paint = null) {
   }, 0.042);
   k.add(skin, sheet.top); k.add('biwDark', sheet.bottom); k.add(skin, sheet.rim);
   // diffuser + fins + chrome accent
-  k.add('blackMatte', new RoundedBoxGeometry(0.12, 0.17, 1.34, 2, 0.045), -2.405, 0.365, 0);
-  for (const z of [-0.42, -0.14, 0.14, 0.42]) k.add('blackGloss', new RoundedBoxGeometry(0.07, 0.15, 0.032, 2, 0.01), -2.462, 0.36, z);
-  k.add('chromeDark', new RoundedBoxGeometry(0.025, 0.026, 1.28, 2, 0.01), -2.468, 0.462, 0);
+  k.add('blackMatte', rbox(0.12, 0.17, 1.34, 2, 0.045), -2.405, 0.365, 0);
+  for (const z of [-0.42, -0.14, 0.14, 0.42]) k.add('blackGloss', rbox(0.07, 0.15, 0.032, 2, 0.01), -2.462, 0.36, z);
+  k.add('chromeDark', rbox(0.025, 0.026, 1.28, 2, 0.01), -2.468, 0.462, 0);
   for (const sz of [-1, 1]) {
-    k.add('ledRed', new RoundedBoxGeometry(0.04, 0.028, 0.17, 2, 0.012), -2.40, 0.535, sz * 0.68, 0, sz * 0.38, 0);
-    k.add('blackGloss', new RoundedBoxGeometry(0.03, 0.065, 0.24, 2, 0.02), -2.412, 0.70, sz * 0.58, 0, sz * 0.24, 0);
-    k.add('blackMatte', new RoundedBoxGeometry(0.18, 0.17, 0.05, 2, 0.02), -2.05, 0.40, sz * 0.72, 0, -sz * 0.25, 0);
+    k.add('ledRed', rbox(0.04, 0.028, 0.17, 2, 0.012), -2.40, 0.535, sz * 0.68, 0, sz * 0.38, 0);
+    k.add('blackGloss', rbox(0.03, 0.065, 0.24, 2, 0.02), -2.412, 0.70, sz * 0.58, 0, sz * 0.24, 0);
+    k.add('blackMatte', rbox(0.18, 0.17, 0.05, 2, 0.02), -2.05, 0.40, sz * 0.72, 0, -sz * 0.25, 0);
     for (const pz of [0.27, 0.50]) k.add('chromeDark', new THREE.CylinderGeometry(0.016, 0.016, 0.025, 10), -2.451, 0.63, sz * pz * 0.93, 0, 0, Math.PI / 2);
   }
   // plate
   const plateMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.145), new THREE.MeshBasicMaterial({ map: textures().plate, toneMapped: true }));
   plateMesh.position.set(-2.50, 0.695, 0); plateMesh.rotation.y = -Math.PI / 2; g.add(plateMesh);
-  k.add('blackMatte', new RoundedBoxGeometry(0.025, 0.17, 0.49, 2, 0.015), -2.486, 0.695, 0);
+  k.add('blackMatte', rbox(0.025, 0.17, 0.49, 2, 0.015), -2.486, 0.695, 0);
   k.add('biwDark', new THREE.CylinderGeometry(0.042, 0.042, 0.02, 14), -2.42, 0.545, -0.58, 0, 0, Math.PI / 2);
   // exhaust-style lower valance strip
-  k.add('biwDark', new RoundedBoxGeometry(0.60, 0.03, 1.58, 2, 0.02), -2.16, 0.255, 0);
+  k.add('biwDark', rbox(0.60, 0.03, 1.58, 2, 0.02), -2.16, 0.255, 0);
   g.add(k.build({ name: 'rbKit' }));
   return g;
 }
@@ -1124,7 +1143,7 @@ export function makeFinalLights() {
     const z = sz;
     // housing (angled to follow nose) — built in local mirrored coords
     const loc = new Kit();
-    loc.add('blackGloss', new RoundedBoxGeometry(0.13, 0.12, 0.46, 2, 0.045), 0, 0, 0);
+    loc.add('blackGloss', rbox(0.13, 0.12, 0.46, 2, 0.045), 0, 0, 0);
     for (const dz of [-0.10, 0.055]) {
       const ring = new THREE.CylinderGeometry(0.052, 0.052, 0.035, 20); ring.rotateZ(Math.PI / 2); loc.add('chromeDark', ring, 0.045, 0.002, dz);
       const proj = new THREE.CylinderGeometry(0.038, 0.04, 0.045, 18); proj.rotateZ(Math.PI / 2); loc.add('ledWhite', proj, 0.052, 0.002, dz);
@@ -1136,7 +1155,7 @@ export function makeFinalLights() {
     addBeam(loc, 'ledWhite', V3(0.064, 0.05, 0.21), V3(0.042, -0.005, 0.225), 0.018, 0.018);
     addBeam(loc, 'ledWhite', V3(0.068, -0.046, -0.20), V3(0.068, -0.04, -0.05), 0.014, 0.016);
     loc.add('ledAmber', new THREE.BoxGeometry(0.018, 0.02, 0.07), 0.067, -0.03, 0.16);
-    loc.add('lensClear', new RoundedBoxGeometry(0.012, 0.10, 0.43, 2, 0.02), 0.086, 0.0, 0);
+    loc.add('lensClear', rbox(0.012, 0.10, 0.43, 2, 0.02), 0.086, 0.0, 0);
     // mirror local Z for left / right
     const src = loc.build();
     const grp = new THREE.Group(); grp.add(src);
@@ -1150,16 +1169,16 @@ export function makeFinalLights() {
   const em = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.018, 22), PM.chrome); em.rotation.z = Math.PI / 2; em.position.set(2.472, 0.705, 0); g.add(em);
   const emLed = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.008, 8, 26), PM.ledWhite); emLed.rotation.y = Math.PI / 2; emLed.position.set(2.478, 0.705, 0); g.add(emLed);
   // ---- rear light bar
-  k.add('blackGloss', new RoundedBoxGeometry(0.055, 0.105, 1.70, 2, 0.02), -2.062, 1.075, 0);
-  k.add('ledRed', new RoundedBoxGeometry(0.02, 0.016, 1.58, 2, 0.006), -2.092, 1.045, 0);
+  k.add('blackGloss', rbox(0.055, 0.105, 1.70, 2, 0.02), -2.062, 1.075, 0);
+  k.add('ledRed', rbox(0.02, 0.016, 1.58, 2, 0.006), -2.092, 1.045, 0);
   for (let i = 0; i < 11; i++) {
     const z = -0.72 + i * 0.144;
-    k.add('ledRed', new RoundedBoxGeometry(0.026, 0.042, 0.105, 2, 0.008), -2.092 - 0.012 * (1 - Math.pow(z / 0.8, 2)), 1.088, z);
+    k.add('ledRed', rbox(0.026, 0.042, 0.105, 2, 0.008), -2.092 - 0.012 * (1 - Math.pow(z / 0.8, 2)), 1.088, z);
   }
   for (const sz of [-1, 1]) {
-    k.add('ledRed', new RoundedBoxGeometry(0.03, 0.21, 0.042, 2, 0.01), -2.10, 0.975, sz * 0.812, 0, 0, sz * -0.1);
-    k.add('blackGloss', new RoundedBoxGeometry(0.045, 0.25, 0.065, 2, 0.015), -2.075, 0.975, sz * 0.812);
-    k.add('ledRed', new RoundedBoxGeometry(0.02, 0.04, 0.14, 2, 0.008), -2.12, 0.87, sz * 0.62);
+    k.add('ledRed', rbox(0.03, 0.21, 0.042, 2, 0.01), -2.10, 0.975, sz * 0.812, 0, 0, sz * -0.1);
+    k.add('blackGloss', rbox(0.045, 0.25, 0.065, 2, 0.015), -2.075, 0.975, sz * 0.812);
+    k.add('ledRed', rbox(0.02, 0.04, 0.14, 2, 0.008), -2.12, 0.87, sz * 0.62);
   }
   // rear AETHER wordmark
   const wm = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.108), new THREE.MeshBasicMaterial({ map: textures().wordAether, transparent: true, toneMapped: true, depthWrite: false }));
@@ -1175,11 +1194,11 @@ export function makeFinalTrim() {
   const k = new Kit();
   // door mirrors (body-colour caps + black base + mirror glass)
   for (const sz of [-1, 1]) {
-    k.add('blackMatte', new RoundedBoxGeometry(0.10, 0.045, 0.15, 2, 0.02), 0.88, 1.03, sz * 0.955);
-    k.add('blackGloss', new RoundedBoxGeometry(0.11, 0.105, 0.21, 2, 0.045), 0.88, 1.085, sz * 1.045);
-    k.add('chrome', new RoundedBoxGeometry(0.085, 0.05, 0.16, 2, 0.02), 0.865, 1.075, sz * 1.15);
-    k.add('mirrorGlass', new RoundedBoxGeometry(0.012, 0.072, 0.165, 2, 0.025), 0.835, 1.083, sz * 1.048);
-    k.add('ledAmber', new RoundedBoxGeometry(0.018, 0.012, 0.11, 2, 0.005), 0.935, 1.06, sz * 1.10);
+    k.add('blackMatte', rbox(0.10, 0.045, 0.15, 2, 0.02), 0.88, 1.03, sz * 0.955);
+    k.add('blackGloss', rbox(0.11, 0.105, 0.21, 2, 0.045), 0.88, 1.085, sz * 1.045);
+    k.add('chrome', rbox(0.085, 0.05, 0.16, 2, 0.02), 0.865, 1.075, sz * 1.15);
+    k.add('mirrorGlass', rbox(0.012, 0.072, 0.165, 2, 0.025), 0.835, 1.083, sz * 1.048);
+    k.add('ledAmber', rbox(0.018, 0.012, 0.11, 2, 0.005), 0.935, 1.06, sz * 1.10);
   }
   // roof rails (satin aluminium) with feet
   for (const sz of [-1, 1]) {
@@ -1187,7 +1206,7 @@ export function makeFinalTrim() {
       const x0 = lerp(-1.28, 0.36, i / 8), x1 = lerp(-1.28, 0.36, (i + 1) / 8);
       addBeam(k, 'chromeDark', V3(x0, roofY(x0, sz * 0.62) + 0.036, sz * 0.625), V3(x1, roofY(x1, sz * 0.62) + 0.036, sz * 0.625), 0.04, 0.024);
     }
-    for (const fx of [-1.18, -0.18, 0.32]) k.add('blackMatte', new RoundedBoxGeometry(0.09, 0.04, 0.055, 2, 0.012), fx, roofY(fx, sz * 0.62) + 0.015, sz * 0.615);
+    for (const fx of [-1.18, -0.18, 0.32]) k.add('blackMatte', rbox(0.09, 0.04, 0.055, 2, 0.012), fx, roofY(fx, sz * 0.62) + 0.015, sz * 0.615);
   }
   // wipers (driver + passenger) on cowl / windshield base
   addBeam(k, 'blackMatte', V3(1.185, 1.135, 0.20), V3(1.135, 1.18, 0.62), 0.024, 0.014);
@@ -1200,11 +1219,11 @@ export function makeFinalTrim() {
     }
   }
   // front fender "AETHER" side badges + rear badges
-  for (const sz of [-1, 1]) k.add('chrome', new RoundedBoxGeometry(0.22, 0.028, 0.018, 2, 0.008), 1.14, 0.80, sz * (sideZ(0.80, 1.14) + 0.036));
+  for (const sz of [-1, 1]) k.add('chrome', rbox(0.22, 0.028, 0.018, 2, 0.008), 1.14, 0.80, sz * (sideZ(0.80, 1.14) + 0.036));
   // rear spoiler extension lip + shark-fin antenna accent (fin already on closures)
-  k.add('blackGloss', new RoundedBoxGeometry(0.10, 0.03, 1.42, 2, 0.012), -1.615, 1.612, 0, 0, 0, -0.12);
+  k.add('blackGloss', rbox(0.10, 0.03, 1.42, 2, 0.012), -1.615, 1.612, 0, 0, 0, -0.12);
   // hood shut-line weather strip + cowl grille
-  k.add('blackMatte', new RoundedBoxGeometry(0.10, 0.035, 1.34, 2, 0.015), 0.86, 1.075, 0, 0, 0, -0.06);
+  k.add('blackMatte', rbox(0.10, 0.035, 1.34, 2, 0.015), 0.86, 1.075, 0, 0, 0, -0.06);
   // AETHER hood badge (chrome ring) — on hood front
   k.add('chrome', new THREE.TorusGeometry(0.048, 0.008, 8, 24), 2.06, 0.938, 0, -0.76, 0, 0);
   // lower side skirts (black cladding)
@@ -1213,11 +1232,11 @@ export function makeFinalTrim() {
       const x0 = lerp(-1.0, 1.0, i / 6), x1 = lerp(-1.0, 1.0, (i + 1) / 6);
       addBeam(k, 'blackMatte', V3(x0, 0.402, sz * (sideZ(0.402, x0) + 0.026)), V3(x1, 0.402, sz * (sideZ(0.402, x1) + 0.026)), 0.045, 0.11);
     }
-    k.add('blackMatte', new RoundedBoxGeometry(0.5, 0.075, 0.055, 2, 0.02), 1.63, 0.375, sz * 0.83, 0, 0, 0.04);
-    k.add('blackMatte', new RoundedBoxGeometry(0.46, 0.075, 0.055, 2, 0.02), -1.63, 0.375, sz * 0.83, 0, 0, -0.04);
+    k.add('blackMatte', rbox(0.5, 0.075, 0.055, 2, 0.02), 1.63, 0.375, sz * 0.83, 0, 0, 0.04);
+    k.add('blackMatte', rbox(0.46, 0.075, 0.055, 2, 0.02), -1.63, 0.375, sz * 0.83, 0, 0, -0.04);
   }
   // charge port flap (left rear quarter)
-  k.add('blackGloss', new RoundedBoxGeometry(0.17, 0.15, 0.024, 2, 0.04), -1.62, 0.88, -(sideZ(0.88, -1.62) + 0.03));
+  k.add('blackGloss', rbox(0.17, 0.15, 0.024, 2, 0.04), -1.62, 0.88, -(sideZ(0.88, -1.62) + 0.03));
   k.add('ledGreen', new THREE.BoxGeometry(0.032, 0.018, 0.012), -1.60, 0.925, -(sideZ(0.88, -1.62) + 0.044));
   return k.build({ name: 'finalTrim' });
 }
@@ -1249,12 +1268,12 @@ export function makeGlassSet() {
       addBeam(k, 'frit', pR0.clone().add(V3(0.004, 0, 0.01)), pR1.clone().add(V3(0.004, 0, 0.01)), 0.036, 0.022);
     }
     // ADAS camera bracket + interior mirror + rain sensor
-    k.add('blackMatte', new RoundedBoxGeometry(0.11, 0.075, 0.24, 2, 0.03), 0.72, 1.535, 0);
-    k.add('blackGloss', new RoundedBoxGeometry(0.035, 0.045, 0.09, 2, 0.02), 0.665, 1.52, 0);
+    k.add('blackMatte', rbox(0.11, 0.075, 0.24, 2, 0.03), 0.72, 1.535, 0);
+    k.add('blackGloss', rbox(0.035, 0.045, 0.09, 2, 0.02), 0.665, 1.52, 0);
     k.add('chromeDark', new THREE.CylinderGeometry(0.03, 0.03, 0.05, 12), 0.67, 1.49, 0);
-    k.add('blackGloss', new RoundedBoxGeometry(0.055, 0.075, 0.26, 2, 0.03), 0.665, 1.435, 0);
-    k.add('mirrorGlass', new RoundedBoxGeometry(0.012, 0.06, 0.23, 2, 0.02), 0.69, 1.435, 0);
-    k.add('blackMatte', new RoundedBoxGeometry(0.05, 0.025, 0.06, 2, 0.012), 0.72, 1.563, 0);
+    k.add('blackGloss', rbox(0.055, 0.075, 0.26, 2, 0.03), 0.665, 1.435, 0);
+    k.add('mirrorGlass', rbox(0.012, 0.06, 0.23, 2, 0.02), 0.69, 1.435, 0);
+    k.add('blackMatte', rbox(0.05, 0.025, 0.06, 2, 0.012), 0.72, 1.563, 0);
     wind.add(k.build({ name: 'windK' }));
     set.add(wind);
   }
@@ -1282,7 +1301,7 @@ export function makeGlassSet() {
     // rear wiper + high-mount camera
     addBeam(k, 'blackMatte', V3(-2.075, 1.04, 0.05), V3(-2.02, 1.115, -0.28), 0.022, 0.015);
     k.add('blackMatte', new THREE.CylinderGeometry(0.026, 0.026, 0.03, 10), -2.075, 1.04, 0.05, 0.5, 0, 0);
-    k.add('ledRed', new RoundedBoxGeometry(0.02, 0.018, 0.40, 2, 0.006), -1.50, 1.60, 0);
+    k.add('ledRed', rbox(0.02, 0.018, 0.40, 2, 0.006), -1.50, 1.60, 0);
     rg.add(k.build({ name: 'rgK' }));
     set.add(rg);
   }
@@ -1342,39 +1361,39 @@ export function makeSeat({ tone = 'leather' } = {}) {
   const k = new Kit();
   // rails + base frame + motor
   for (const sz of [-1, 1]) {
-    k.add('steelDark', new RoundedBoxGeometry(0.58, 0.04, 0.05, 2, 0.012), 0.0, 0.03, sz * 0.185);
+    k.add('steelDark', rbox(0.58, 0.04, 0.05, 2, 0.012), 0.0, 0.03, sz * 0.185);
     k.add('zinc', new THREE.BoxGeometry(0.07, 0.05, 0.065), 0.24, 0.03, sz * 0.185);
     k.add('zinc', new THREE.BoxGeometry(0.07, 0.05, 0.065), -0.24, 0.03, sz * 0.185);
   }
-  k.add('machineDark', new RoundedBoxGeometry(0.46, 0.06, 0.38, 2, 0.02), 0, 0.085, 0);
+  k.add('machineDark', rbox(0.46, 0.06, 0.38, 2, 0.02), 0, 0.085, 0);
   k.add('machineDark', new THREE.CylinderGeometry(0.055, 0.055, 0.12, 12), 0.25, 0.07, 0.12, 0, 0, Math.PI / 2);
   // cushion + thigh + bolsters + insert + piping
-  k.add(tone, new RoundedBoxGeometry(0.52, 0.15, 0.50, 2, 0.06), 0.02, 0.215, 0);
-  k.add(tone, new RoundedBoxGeometry(0.16, 0.115, 0.44, 2, 0.05), 0.30, 0.20, 0, 0, 0, -0.06);
-  for (const sz of [-1, 1]) k.add(tone, new RoundedBoxGeometry(0.48, 0.115, 0.085, 2, 0.04), 0.02, 0.255, sz * 0.245);
-  k.add('leatherSoft', new RoundedBoxGeometry(0.40, 0.03, 0.28, 2, 0.013), 0.03, 0.30, 0);
+  k.add(tone, rbox(0.52, 0.15, 0.50, 2, 0.06), 0.02, 0.215, 0);
+  k.add(tone, rbox(0.16, 0.115, 0.44, 2, 0.05), 0.30, 0.20, 0, 0, 0, -0.06);
+  for (const sz of [-1, 1]) k.add(tone, rbox(0.48, 0.115, 0.085, 2, 0.04), 0.02, 0.255, sz * 0.245);
+  k.add('leatherSoft', rbox(0.40, 0.03, 0.28, 2, 0.013), 0.03, 0.30, 0);
   for (let i = 0; i < 4; i++) k.add('leatherAccent', new THREE.BoxGeometry(0.022, 0.014, 0.29), -0.10 + i * 0.085, 0.316, 0);
   for (const sz of [-1, 1]) { k.add('leatherAccent', new THREE.BoxGeometry(0.44, 0.014, 0.014), 0.03, 0.317, sz * 0.185); k.add('leatherAccent', new THREE.BoxGeometry(0.44, 0.014, 0.014), 0.03, 0.262, sz * 0.29); }
-  k.add('plastic', new RoundedBoxGeometry(0.16, 0.10, 0.46, 2, 0.03), -0.255, 0.185, 0);
-  k.add('plastic', new RoundedBoxGeometry(0.50, 0.07, 0.035, 2, 0.015), 0.02, 0.15, 0.255);
+  k.add('plastic', rbox(0.16, 0.10, 0.46, 2, 0.03), -0.255, 0.185, 0);
+  k.add('plastic', rbox(0.50, 0.07, 0.035, 2, 0.015), 0.02, 0.15, 0.255);
   // backrest group (hinge at rear of cushion, tilted back 0.26 rad)
   const bk = new Kit();
-  bk.add(tone, new RoundedBoxGeometry(0.115, 0.56, 0.46, 2, 0.05), 0, 0.28, 0);
+  bk.add(tone, rbox(0.115, 0.56, 0.46, 2, 0.05), 0, 0.28, 0);
   for (const sz of [-1, 1]) {
-    bk.add(tone, new RoundedBoxGeometry(0.135, 0.50, 0.085, 2, 0.04), 0.015, 0.275, sz * 0.235);
-    bk.add(tone, new RoundedBoxGeometry(0.12, 0.15, 0.10, 2, 0.04), 0.0, 0.50, sz * 0.205);
+    bk.add(tone, rbox(0.135, 0.50, 0.085, 2, 0.04), 0.015, 0.275, sz * 0.235);
+    bk.add(tone, rbox(0.12, 0.15, 0.10, 2, 0.04), 0.0, 0.50, sz * 0.205);
     bk.add('leatherAccent', new THREE.BoxGeometry(0.014, 0.42, 0.014), 0.074, 0.27, sz * 0.182);
     bk.add('zinc', new THREE.CylinderGeometry(0.052, 0.052, 0.03, 14), 0, 0.02, sz * 0.255, Math.PI / 2, 0, 0);
   }
-  bk.add('leatherSoft', new RoundedBoxGeometry(0.036, 0.40, 0.28, 2, 0.014), 0.058, 0.28, 0);
-  for (let i = 0; i < 5; i++) bk.add('leatherSoft', new RoundedBoxGeometry(0.026, 0.014, 0.27, 2, 0.006), 0.076, 0.12 + i * 0.08, 0);
-  bk.add('plastic', new RoundedBoxGeometry(0.04, 0.46, 0.40, 2, 0.02), -0.065, 0.27, 0);
+  bk.add('leatherSoft', rbox(0.036, 0.40, 0.28, 2, 0.014), 0.058, 0.28, 0);
+  for (let i = 0; i < 5; i++) bk.add('leatherSoft', rbox(0.026, 0.014, 0.27, 2, 0.006), 0.076, 0.12 + i * 0.08, 0);
+  bk.add('plastic', rbox(0.04, 0.46, 0.40, 2, 0.02), -0.065, 0.27, 0);
   for (const sz of [-1, 1]) bk.add('chrome', new THREE.CylinderGeometry(0.011, 0.011, 0.09, 8), -0.008, 0.60, sz * 0.07);
-  bk.add(tone, new RoundedBoxGeometry(0.105, 0.20, 0.27, 2, 0.055), -0.02, 0.68, 0);
+  bk.add(tone, rbox(0.105, 0.20, 0.27, 2, 0.055), -0.02, 0.68, 0);
   bk.add('leatherAccent', new THREE.BoxGeometry(0.02, 0.026, 0.25, 2, 0.008), 0.036, 0.64, 0);
   bk.add('blackMatte', new THREE.CylinderGeometry(0.032, 0.032, 0.02, 12), -0.02, 0.57, 0.13);
   // seat-belt buckle
-  bk.add('blackMatte', new RoundedBoxGeometry(0.06, 0.09, 0.04, 2, 0.014), 0.04, -0.04, 0.275);
+  bk.add('blackMatte', rbox(0.06, 0.09, 0.04, 2, 0.014), 0.04, -0.04, 0.275);
   bk.add('ledRed', new THREE.BoxGeometry(0.03, 0.02, 0.012), 0.06, 0.005, 0.295);
   const back = bk.build({ name: 'back' }); back.position.set(-0.20, 0.25, 0); back.rotation.z = 0.27; g.add(back);
   g.add(k.build({ name: 'seatBase' }));
@@ -1386,32 +1405,32 @@ export function makeRearBench() {
   const g = new THREE.Group(); g.name = 'rearBench';
   const k = new Kit();
   // cushion base + bolsters + inserts
-  k.add('leather', new RoundedBoxGeometry(0.56, 0.16, 1.36, 2, 0.06), -0.80, 0.69, 0);
+  k.add('leather', rbox(0.56, 0.16, 1.36, 2, 0.06), -0.80, 0.69, 0);
   for (const zc of [0.36, -0.34]) {
-    k.add('leatherSoft', new RoundedBoxGeometry(0.46, 0.03, 0.44, 2, 0.013), -0.80, 0.778, zc);
+    k.add('leatherSoft', rbox(0.46, 0.03, 0.44, 2, 0.013), -0.80, 0.778, zc);
     for (const dx of [-0.15, 0, 0.15]) k.add('leatherAccent', new THREE.BoxGeometry(0.022, 0.014, 0.45), -0.80 + dx, 0.795, zc);
   }
-  for (const sz of [-1, 1]) k.add('leather', new RoundedBoxGeometry(0.54, 0.12, 0.085, 2, 0.04), -0.80, 0.735, sz * 0.68);
-  k.add('plastic', new RoundedBoxGeometry(0.42, 0.14, 1.30, 2, 0.03), -0.80, 0.575, 0);
+  for (const sz of [-1, 1]) k.add('leather', rbox(0.54, 0.12, 0.085, 2, 0.04), -0.80, 0.735, sz * 0.68);
+  k.add('plastic', rbox(0.42, 0.14, 1.30, 2, 0.03), -0.80, 0.575, 0);
   // split backrests (60/40)
   const backs = [[-1.13, 0.98, 0.36, 0.70, 0.30], [-1.13, 0.98, -0.40, 0.56, 0.30]];
   for (const [cx, cy, cz, w, tilt] of backs) {
     const b = new THREE.Group(); const bk = new Kit();
-    bk.add('leather', new RoundedBoxGeometry(0.12, 0.56, w, 2, 0.05), 0, 0, 0);
-    bk.add('leatherSoft', new RoundedBoxGeometry(0.034, 0.40, w - 0.24, 2, 0.012), 0.062, 0, 0);
+    bk.add('leather', rbox(0.12, 0.56, w, 2, 0.05), 0, 0, 0);
+    bk.add('leatherSoft', rbox(0.034, 0.40, w - 0.24, 2, 0.012), 0.062, 0, 0);
     for (const sx of [-0.14, 0, 0.14]) bk.add('leatherAccent', new THREE.BoxGeometry(0.022, 0.024, w - 0.22), 0.08, sx, 0);
-    for (const sz of [-1, 1]) bk.add('leather', new RoundedBoxGeometry(0.13, 0.5, 0.075, 2, 0.035), 0.01, 0, sz * (w / 2 - 0.035));
-    bk.add('blackMatte', new RoundedBoxGeometry(0.04, 0.44, w - 0.05, 2, 0.02), -0.068, 0, 0);
+    for (const sz of [-1, 1]) bk.add('leather', rbox(0.13, 0.5, 0.075, 2, 0.035), 0.01, 0, sz * (w / 2 - 0.035));
+    bk.add('blackMatte', rbox(0.04, 0.44, w - 0.05, 2, 0.02), -0.068, 0, 0);
     for (const hz of (w > 0.62 ? [-0.19, 0.19] : [0])) {
       for (const px of [-0.045, 0.045]) bk.add('chrome', new THREE.CylinderGeometry(0.011, 0.011, 0.09, 8), 0, 0.325, hz + px);
-      bk.add('leather', new RoundedBoxGeometry(0.105, 0.19, 0.25, 2, 0.055), 0.0, 0.39, hz);
+      bk.add('leather', rbox(0.105, 0.19, 0.25, 2, 0.055), 0.0, 0.39, hz);
     }
     const bkg = bk.build(); b.add(bkg);
     b.position.set(cx, cy, cz); b.rotation.z = tilt; g.add(b);
   }
   // centre armrest + buckles + headrests accents
-  k.add('leather', new RoundedBoxGeometry(0.42, 0.08, 0.20, 2, 0.03), -0.98, 0.84, -0.02);
-  for (const zz of [0.10, -0.50, 0.66]) { k.add('blackMatte', new RoundedBoxGeometry(0.07, 0.10, 0.045, 2, 0.015), -0.68, 0.80, zz); k.add('ledRed', new THREE.BoxGeometry(0.03, 0.02, 0.012), -0.66, 0.845, zz + 0.02); }
+  k.add('leather', rbox(0.42, 0.08, 0.20, 2, 0.03), -0.98, 0.84, -0.02);
+  for (const zz of [0.10, -0.50, 0.66]) { k.add('blackMatte', rbox(0.07, 0.10, 0.045, 2, 0.015), -0.68, 0.80, zz); k.add('ledRed', new THREE.BoxGeometry(0.03, 0.02, 0.012), -0.66, 0.845, zz + 0.02); }
   // seat belts (rear)
   addBeam(k, 'seatBelt', V3(-1.34, 1.42, 0.42), V3(-1.05, 0.92, 0.58), 0.045, 0.012);
   addBeam(k, 'seatBelt', V3(-1.34, 1.42, -0.46), V3(-1.02, 0.92, -0.32), 0.045, 0.012);
@@ -1426,14 +1445,14 @@ export function makeSteeringWheel() {
   const k = new Kit();
   k.add('leather', new THREE.TorusGeometry(0.172, 0.024, 10, 32));
   for (const rr of [-0.75, 0.75, Math.PI]) {
-    const g = new RoundedBoxGeometry(0.105, 0.036, 0.03, 2, 0.012); g.translate(0.105, 0, 0.003); g.rotateZ(rr); k.add('dashTrim', g);
+    const g = rbox(0.105, 0.036, 0.03, 2, 0.012); g.translate(0.105, 0, 0.003); g.rotateZ(rr); k.add('dashTrim', g);
   }
-  k.add('dashSoft', new RoundedBoxGeometry(0.115, 0.105, 0.062, 2, 0.03), 0, 0, 0.008);
+  k.add('dashSoft', rbox(0.115, 0.105, 0.062, 2, 0.03), 0, 0, 0.008);
   k.add('chrome', new THREE.TorusGeometry(0.032, 0.006, 6, 20), 0, 0, 0.042);
   k.add('blackGloss', new THREE.CylinderGeometry(0.028, 0.028, 0.012, 16), 0, 0, 0.04, Math.PI / 2, 0, 0);
-  for (const sx of [-0.16, 0.16]) k.add('dashTrim', new RoundedBoxGeometry(0.03, 0.075, 0.04, 2, 0.012), sx, 0.0, 0.005);
+  for (const sx of [-0.16, 0.16]) k.add('dashTrim', rbox(0.03, 0.075, 0.04, 2, 0.012), sx, 0.0, 0.005);
   for (const sx of [-0.055, 0.055]) { const b = new THREE.CylinderGeometry(0.008, 0.008, 0.02, 8); b.rotateX(Math.PI / 2); k.add('ledAmber', b, sx, 0.10, 0.028); }
-  k.add('leatherAccent', new RoundedBoxGeometry(0.026, 0.045, 0.014, 2, 0.006), 0, 0.172, 0.02);
+  k.add('leatherAccent', rbox(0.026, 0.045, 0.014, 2, 0.006), 0, 0.172, 0.02);
   return k.build({ name: 'steeringWheel' });
 }
 
@@ -1445,51 +1464,51 @@ export function makeCockpitGroup() {
   const k = new Kit();
   const T = textures();
   // ---- dashboard architecture
-  k.add('dashSoft', new RoundedBoxGeometry(0.46, 0.16, 1.62, 2, 0.06), 0.62, 1.015, 0);
-  k.add('dashSoft', new RoundedBoxGeometry(0.17, 0.21, 1.60, 2, 0.05), 0.755, 0.875, 0);
-  k.add('plastic', new RoundedBoxGeometry(0.15, 0.19, 1.46, 2, 0.04), 0.75, 0.725, 0);
-  k.add('dashTrim', new RoundedBoxGeometry(0.024, 0.038, 1.50, 2, 0.012), 0.848, 0.928, 0);
-  k.add('ledAmber', new RoundedBoxGeometry(0.012, 0.008, 1.40, 2, 0.003), 0.862, 0.902, 0);
+  k.add('dashSoft', rbox(0.46, 0.16, 1.62, 2, 0.06), 0.62, 1.015, 0);
+  k.add('dashSoft', rbox(0.17, 0.21, 1.60, 2, 0.05), 0.755, 0.875, 0);
+  k.add('plastic', rbox(0.15, 0.19, 1.46, 2, 0.04), 0.75, 0.725, 0);
+  k.add('dashTrim', rbox(0.024, 0.038, 1.50, 2, 0.012), 0.848, 0.928, 0);
+  k.add('ledAmber', rbox(0.012, 0.008, 1.40, 2, 0.003), 0.862, 0.902, 0);
   // driver binnacle + cluster + steering column + wheel
-  k.add('dashSoft', new RoundedBoxGeometry(0.25, 0.045, 0.40, 2, 0.03), 0.60, 1.125, 0.40);
-  k.add('blackGloss', new RoundedBoxGeometry(0.055, 0.135, 0.36, 2, 0.03), 0.58, 1.045, 0.40);
+  k.add('dashSoft', rbox(0.25, 0.045, 0.40, 2, 0.03), 0.60, 1.125, 0.40);
+  k.add('blackGloss', rbox(0.055, 0.135, 0.36, 2, 0.03), 0.58, 1.045, 0.40);
   k.add('steelDark', new THREE.CylinderGeometry(0.045, 0.05, 0.36, 14), 0.56, 0.975, 0.40, 0, 0, Math.PI / 2);
-  for (const sz of [-1, 1]) k.add('blackMatte', new RoundedBoxGeometry(0.14, 0.022, 0.03, 2, 0.008), 0.55, 0.985, 0.40 + sz * 0.06, 0, sz * 0.25, 0);
+  for (const sz of [-1, 1]) k.add('blackMatte', rbox(0.14, 0.022, 0.03, 2, 0.008), 0.55, 0.985, 0.40 + sz * 0.06, 0, sz * 0.25, 0);
   // centre touch screen housing
-  k.add('blackGloss', new RoundedBoxGeometry(0.045, 0.30, 0.46, 2, 0.03), 0.83, 1.00, 0);
-  k.add('chromeDark', new RoundedBoxGeometry(0.02, 0.31, 0.02, 2, 0.006), 0.855, 1.00, 0.235);
-  k.add('chromeDark', new RoundedBoxGeometry(0.02, 0.31, 0.02, 2, 0.006), 0.855, 1.00, -0.235);
+  k.add('blackGloss', rbox(0.045, 0.30, 0.46, 2, 0.03), 0.83, 1.00, 0);
+  k.add('chromeDark', rbox(0.02, 0.31, 0.02, 2, 0.006), 0.855, 1.00, 0.235);
+  k.add('chromeDark', rbox(0.02, 0.31, 0.02, 2, 0.006), 0.855, 1.00, -0.235);
   // air vents (4) + slats
   for (const [vx, vy, vz] of [[0.848, 0.862, 0.24], [0.848, 0.862, -0.24], [0.805, 0.858, 0.70], [0.805, 0.858, -0.70]]) {
-    k.add('chromeDark', new RoundedBoxGeometry(0.03, 0.062, 0.17, 2, 0.02), vx, vy, vz);
+    k.add('chromeDark', rbox(0.03, 0.062, 0.17, 2, 0.02), vx, vy, vz);
     for (const dy of [-0.016, 0.016]) k.add('blackMatte', new THREE.BoxGeometry(0.018, 0.012, 0.14), vx + 0.012, vy + dy, vz);
   }
   // passenger airbag seam + glovebox seam/handle + ambient strip
-  k.add('seam', new RoundedBoxGeometry(0.22, 0.008, 0.44, 2, 0.003), 0.70, 1.093, -0.42);
-  k.add('seam', new RoundedBoxGeometry(0.012, 0.012, 0.46, 2, 0.003), 0.842, 0.80, -0.42);
-  k.add('chrome', new RoundedBoxGeometry(0.024, 0.026, 0.14, 2, 0.01), 0.85, 0.845, -0.42);
+  k.add('seam', rbox(0.22, 0.008, 0.44, 2, 0.003), 0.70, 1.093, -0.42);
+  k.add('seam', rbox(0.012, 0.012, 0.46, 2, 0.003), 0.842, 0.80, -0.42);
+  k.add('chrome', rbox(0.024, 0.026, 0.14, 2, 0.01), 0.85, 0.845, -0.42);
   // A-pillar tweeters
   for (const sz of [-1, 1]) k.add('blackMatte', new THREE.CylinderGeometry(0.038, 0.038, 0.025, 12), 0.86, 1.05, sz * 0.72, 0.4, 0, 0);
   // ---- centre console
-  k.add('dashSoft', new RoundedBoxGeometry(0.88, 0.30, 0.26, 2, 0.07), 0.20, 0.655, 0);
-  k.add('blackGloss', new RoundedBoxGeometry(0.84, 0.05, 0.24, 2, 0.02), 0.20, 0.825, 0);
-  k.add('leather', new RoundedBoxGeometry(0.40, 0.075, 0.235, 2, 0.03), -0.10, 0.878, 0);
+  k.add('dashSoft', rbox(0.88, 0.30, 0.26, 2, 0.07), 0.20, 0.655, 0);
+  k.add('blackGloss', rbox(0.84, 0.05, 0.24, 2, 0.02), 0.20, 0.825, 0);
+  k.add('leather', rbox(0.40, 0.075, 0.235, 2, 0.03), -0.10, 0.878, 0);
   for (const sz of [-0.058, 0.058]) {
     k.add('chrome', new THREE.TorusGeometry(0.05, 0.008, 6, 20), 0.34, 0.852, sz, Math.PI / 2, 0, 0);
     k.add('blackMatte', new THREE.CylinderGeometry(0.046, 0.046, 0.012, 18), 0.34, 0.848, sz);
   }
-  k.add('carpetMat', new RoundedBoxGeometry(0.19, 0.014, 0.16, 2, 0.008), 0.12, 0.854, 0);
-  k.add('chromeDark', new RoundedBoxGeometry(0.06, 0.075, 0.075, 2, 0.025), 0.52, 0.885, 0.04);
-  k.add('ledAmber', new RoundedBoxGeometry(0.028, 0.05, 0.028, 2, 0.01), 0.52, 0.93, 0.04);
+  k.add('carpetMat', rbox(0.19, 0.014, 0.16, 2, 0.008), 0.12, 0.854, 0);
+  k.add('chromeDark', rbox(0.06, 0.075, 0.075, 2, 0.025), 0.52, 0.885, 0.04);
+  k.add('ledAmber', rbox(0.028, 0.05, 0.028, 2, 0.01), 0.52, 0.93, 0.04);
   k.add('chrome', new THREE.CylinderGeometry(0.036, 0.04, 0.022, 18), 0.53, 0.858, -0.06);
-  for (const sz of [-1, 1]) k.add('leather', new RoundedBoxGeometry(0.46, 0.065, 0.03, 2, 0.014), 0.18, 0.80, sz * 0.138);
+  for (const sz of [-1, 1]) k.add('leather', rbox(0.46, 0.065, 0.03, 2, 0.014), 0.18, 0.80, sz * 0.138);
   // pedal box
-  for (const pz of [0.30, 0.38]) { k.add('alu', new RoundedBoxGeometry(0.018, 0.075, 0.045, 2, 0.008), 1.02, 0.56, pz, 0, 0, -0.5); k.add('steelDark', new THREE.CylinderGeometry(0.012, 0.012, 0.22, 8), 0.98, 0.68, pz, 0, 0, -0.5); }
-  k.add('alu', new RoundedBoxGeometry(0.018, 0.06, 0.09, 2, 0.008), 1.06, 0.58, 0.48, 0, 0, -0.5);
+  for (const pz of [0.30, 0.38]) { k.add('alu', rbox(0.018, 0.075, 0.045, 2, 0.008), 1.02, 0.56, pz, 0, 0, -0.5); k.add('steelDark', new THREE.CylinderGeometry(0.012, 0.012, 0.22, 8), 0.98, 0.68, pz, 0, 0, -0.5); }
+  k.add('alu', rbox(0.018, 0.06, 0.09, 2, 0.008), 1.06, 0.58, 0.48, 0, 0, -0.5);
   // front seat belts (B-pillar to buckle)
   for (const sz of [-1, 1]) {
     addBeam(k, 'seatBelt', V3(-0.10, 1.46, sz * 0.775), V3(0.12, 0.86, sz * 0.235), 0.05, 0.012);
-    k.add('steelDark', new RoundedBoxGeometry(0.05, 0.09, 0.03, 2, 0.01), -0.10, 1.42, sz * 0.76);
+    k.add('steelDark', rbox(0.05, 0.09, 0.03, 2, 0.01), -0.10, 1.42, sz * 0.76);
     k.add('chrome', new THREE.CylinderGeometry(0.02, 0.02, 0.02, 10), 0.20, 0.80, sz * 0.30, 0, 0, Math.PI / 2);
   }
   const body = k.build({ name: 'cockpitKit' }); g.add(body);
@@ -1515,7 +1534,7 @@ export function makeCockpitGroup() {
   g.add(makeRearBench());
   // rear HV/LV console vents
   const rk = new Kit();
-  for (const zz of [-0.07, 0.07]) rk.add('chromeDark', new RoundedBoxGeometry(0.03, 0.055, 0.09, 2, 0.015), -0.247, 0.70, zz * 0.9);
+  for (const zz of [-0.07, 0.07]) rk.add('chromeDark', rbox(0.03, 0.055, 0.09, 2, 0.015), -0.247, 0.70, zz * 0.9);
   rk.add('ledGreen', new THREE.BoxGeometry(0.012, 0.03, 0.05), -0.25, 0.60, 0);
   g.add(rk.build({ name: 'rearCons' }));
   return g;
@@ -1528,22 +1547,22 @@ export function makeInteriorBase() {
   const g = new THREE.Group(); g.name = 'interiorBase';
   const k = new Kit();
   // carpet set
-  k.add('carpet', new RoundedBoxGeometry(2.62, 0.03, 1.52, 2, 0.015), 0.08, 0.452, 0);
-  k.add('carpet', new RoundedBoxGeometry(0.74, 0.03, 1.46, 2, 0.015), 0.95, 0.575, 0, 0, 0, 0.30);
-  k.add('carpetMat', new RoundedBoxGeometry(2.50, 0.036, 0.34, 2, 0.02), 0.14, 0.605, 0);
-  k.add('carpetMat', new RoundedBoxGeometry(1.05, 0.03, 1.48, 2, 0.015), -1.36, 0.466, 0);
-  for (const sz of [-1, 1]) k.add('carpetMat', new RoundedBoxGeometry(0.98, 0.22, 0.055, 2, 0.02), -1.36, 0.575, sz * 0.775);
+  k.add('carpet', rbox(2.62, 0.03, 1.52, 2, 0.015), 0.08, 0.452, 0);
+  k.add('carpet', rbox(0.74, 0.03, 1.46, 2, 0.015), 0.95, 0.575, 0, 0, 0, 0.30);
+  k.add('carpetMat', rbox(2.50, 0.036, 0.34, 2, 0.02), 0.14, 0.605, 0);
+  k.add('carpetMat', rbox(1.05, 0.03, 1.48, 2, 0.015), -1.36, 0.466, 0);
+  for (const sz of [-1, 1]) k.add('carpetMat', rbox(0.98, 0.22, 0.055, 2, 0.02), -1.36, 0.575, sz * 0.775);
   // floor mats + orange piping
   for (const [mx, mz, w, d] of [[0.40, 0.38, 0.52, 0.44], [0.40, -0.38, 0.52, 0.44], [-0.62, 0.0, 0.42, 1.16]]) {
-    k.add('carpetMat', new RoundedBoxGeometry(w, 0.022, d, 2, 0.02), mx, 0.474, mz);
-    for (const dx of [-w / 2 + 0.03, w / 2 - 0.03]) k.add('leatherAccent', new RoundedBoxGeometry(0.016, 0.016, d - 0.05, 2, 0.006), mx + dx, 0.486, mz);
-    for (const dz of [-d / 2 + 0.03, d / 2 - 0.03]) k.add('leatherAccent', new RoundedBoxGeometry(w - 0.05, 0.016, 0.016, 2, 0.006), mx, 0.486, mz + dz);
+    k.add('carpetMat', rbox(w, 0.022, d, 2, 0.02), mx, 0.474, mz);
+    for (const dx of [-w / 2 + 0.03, w / 2 - 0.03]) k.add('leatherAccent', rbox(0.016, 0.016, d - 0.05, 2, 0.006), mx + dx, 0.486, mz);
+    for (const dz of [-d / 2 + 0.03, d / 2 - 0.03]) k.add('leatherAccent', rbox(w - 0.05, 0.016, 0.016, 2, 0.006), mx, 0.486, mz + dz);
   }
   // sill scuff plates (brushed metal + AETHER strip)
   for (const sz of [-1, 1]) for (const x0 of [0.5, -0.58]) {
     const w = x0 > 0 ? 0.88 : 0.80;
-    k.add('chromeDark', new RoundedBoxGeometry(w, 0.016, 0.085, 2, 0.01), x0, 0.552, sz * 0.868);
-    k.add('chrome', new RoundedBoxGeometry(w - 0.16, 0.008, 0.024, 2, 0.004), x0, 0.563, sz * 0.868);
+    k.add('chromeDark', rbox(w, 0.016, 0.085, 2, 0.01), x0, 0.552, sz * 0.868);
+    k.add('chrome', rbox(w - 0.16, 0.008, 0.024, 2, 0.004), x0, 0.563, sz * 0.868);
   }
   // door cards (inner trim below beltline) + armrests + speakers + ambient strips
   const shapes = {
@@ -1554,14 +1573,14 @@ export function makeInteriorBase() {
     for (const key of ['F', 'R']) {
       k.add('dashSoft', bendSide(extrude(polyShape(shapes[key]), 0.02, 0.008, 4), sz, -0.055));
       const cx = key === 'F' ? 0.52 : -0.70;
-      k.add('leather', new RoundedBoxGeometry(key === 'F' ? 0.46 : 0.44, 0.075, 0.065, 2, 0.028), cx, 0.775, sz * (sideZ(0.775, cx) - 0.085));
-      k.add('leatherAccent', new RoundedBoxGeometry(0.42, 0.014, 0.012, 2, 0.005), cx, 0.805, sz * (sideZ(0.805, cx) - 0.115));
+      k.add('leather', rbox(key === 'F' ? 0.46 : 0.44, 0.075, 0.065, 2, 0.028), cx, 0.775, sz * (sideZ(0.775, cx) - 0.085));
+      k.add('leatherAccent', rbox(0.42, 0.014, 0.012, 2, 0.005), cx, 0.805, sz * (sideZ(0.805, cx) - 0.115));
       k.add('blackMatte', new THREE.CylinderGeometry(0.086, 0.086, 0.022, 18), key === 'F' ? 0.72 : -0.60, 0.60, sz * (sideZ(0.60, 0.72) - 0.066), Math.PI / 2, 0, 0);
       k.add('chrome', new THREE.TorusGeometry(0.088, 0.008, 6, 22), key === 'F' ? 0.72 : -0.60, 0.60, sz * (sideZ(0.60, 0.72) - 0.058));
-      k.add('chrome', new RoundedBoxGeometry(0.14, 0.026, 0.03, 2, 0.01), key === 'F' ? 0.34 : -1.02, 0.87, sz * (sideZ(0.87, 0.4) - 0.06));
+      k.add('chrome', rbox(0.14, 0.026, 0.03, 2, 0.01), key === 'F' ? 0.34 : -1.02, 0.87, sz * (sideZ(0.87, 0.4) - 0.06));
       // window switch pad
-      k.add('blackGloss', new RoundedBoxGeometry(0.20, 0.03, 0.055, 2, 0.012), cx, 0.815, sz * (sideZ(0.815, cx) - 0.085));
-      for (let b = 0; b < 2; b++) k.add('chrome', new RoundedBoxGeometry(0.036, 0.01, 0.03, 2, 0.004), cx - 0.045 + b * 0.09, 0.832, sz * (sideZ(0.815, cx) - 0.085));
+      k.add('blackGloss', rbox(0.20, 0.03, 0.055, 2, 0.012), cx, 0.815, sz * (sideZ(0.815, cx) - 0.085));
+      for (let b = 0; b < 2; b++) k.add('chrome', rbox(0.036, 0.01, 0.03, 2, 0.004), cx - 0.045 + b * 0.09, 0.832, sz * (sideZ(0.815, cx) - 0.085));
       // ambient light line
       addBeam(k, 'ledAmber', V3(key === 'F' ? 0.12 : -0.24, 0.972, sz * (sideZ(0.972, key === 'F' ? 0.5 : -0.6) - 0.052)), V3(key === 'F' ? 0.94 : -1.16, 0.972, sz * (sideZ(0.972, key === 'F' ? 0.94 : -1.16) - 0.052)), 0.012, 0.012);
     }
@@ -1574,8 +1593,8 @@ export function makeInteriorBase() {
     }, 0.018);
     k.add('headliner', s.bottom);
     for (const sz of [-1, 1]) {
-      k.add('headliner', new RoundedBoxGeometry(0.27, 0.028, 0.30, 2, 0.02), 0.36, 1.565, sz * 0.34, 0, 0, -0.30);
-      k.add('ledWhite', new RoundedBoxGeometry(0.15, 0.014, 0.07, 2, 0.01), 0.05, 1.598, sz * 0.32);
+      k.add('headliner', rbox(0.27, 0.028, 0.30, 2, 0.02), 0.36, 1.565, sz * 0.34, 0, 0, -0.30);
+      k.add('ledWhite', rbox(0.15, 0.014, 0.07, 2, 0.01), 0.05, 1.598, sz * 0.32);
       addBeam(k, 'headliner', V3(0.98, 1.02, sz * 0.875), V3(0.55, 1.555, sz * 0.64), 0.085, 0.045);
       addBeam(k, 'plastic', V3(0.55, 1.555, sz * 0.64), V3(-1.36, 1.545, sz * 0.625), 0.06, 0.04);
       addBeam(k, 'headliner', V3(-0.11, 0.52, sz * 0.80), V3(-0.11, 1.54, sz * 0.79), 0.08, 0.04);
@@ -1592,10 +1611,10 @@ export function makeInteriorBase() {
   tube([[0.84, 0.66, 0.28], [0.40, 0.50, 0.20], [-0.20, 0.46, 0.20], [-0.90, 0.47, 0.24], [-1.28, 0.44, 0.36]], 0.026, 'plastic', 22);
   tube([[0.20, 0.58, 0.20], [0.62, 0.60, 0.20], [1.20, 0.66, 0.22], [1.72, 0.62, 0.24], [2.10, 0.58, 0.30]], 0.032, 'orangeHV', 22);
   tube([[-0.22, 0.52, -0.30], [0.28, 0.42, -0.44], [1.10, 0.36, -0.46], [1.78, 0.48, -0.40]], 0.028, 'orangeHV', 22);
-  for (const [cx, cy, cz] of [[0.84, 0.66, 0.28], [1.74, 0.62, 0.24], [-1.26, 0.44, 0.36], [0.84, 1.0, 0.30]]) { k.add('orangeHVGloss', new RoundedBoxGeometry(0.09, 0.06, 0.08, 2, 0.02), cx, cy, cz); }
+  for (const [cx, cy, cz] of [[0.84, 0.66, 0.28], [1.74, 0.62, 0.24], [-1.26, 0.44, 0.36], [0.84, 1.0, 0.30]]) { k.add('orangeHVGloss', rbox(0.09, 0.06, 0.08, 2, 0.02), cx, cy, cz); }
   // bulkhead sound deadening + fuse/relay centre (passenger footwell side)
-  k.add('carpetMat', new RoundedBoxGeometry(0.03, 0.42, 1.2, 2, 0.015), 0.88, 0.78, 0);
-  k.add('blackMatte', new RoundedBoxGeometry(0.07, 0.20, 0.26, 2, 0.02), 0.93, 0.86, -0.52);
+  k.add('carpetMat', rbox(0.03, 0.42, 1.2, 2, 0.015), 0.88, 0.78, 0);
+  k.add('blackMatte', rbox(0.07, 0.20, 0.26, 2, 0.02), 0.93, 0.86, -0.52);
   g.add(k.build({ name: 'interiorBaseKit' }));
   return g;
 }
@@ -1607,32 +1626,32 @@ export function makeChassisExtras() {
   const g = new THREE.Group(); g.name = 'chassisExtras';
   const k = new Kit();
   // frunk tub + liner + contents
-  k.add('plastic', new RoundedBoxGeometry(0.62, 0.23, 0.94, 2, 0.05), 1.66, 0.67, 0);
-  k.add('blackMatte', new RoundedBoxGeometry(0.68, 0.035, 1.00, 2, 0.02), 1.66, 0.795, 0);
-  k.add('carpetMat', new RoundedBoxGeometry(0.52, 0.02, 0.84, 2, 0.01), 1.66, 0.80, 0);
-  k.add('leather', new RoundedBoxGeometry(0.30, 0.11, 0.34, 2, 0.04), 1.58, 0.86, 0.16);
-  k.add('safetyYellow', new RoundedBoxGeometry(0.22, 0.09, 0.26, 2, 0.03), 1.64, 0.855, -0.20);
+  k.add('plastic', rbox(0.62, 0.23, 0.94, 2, 0.05), 1.66, 0.67, 0);
+  k.add('blackMatte', rbox(0.68, 0.035, 1.00, 2, 0.02), 1.66, 0.795, 0);
+  k.add('carpetMat', rbox(0.52, 0.02, 0.84, 2, 0.01), 1.66, 0.80, 0);
+  k.add('leather', rbox(0.30, 0.11, 0.34, 2, 0.04), 1.58, 0.86, 0.16);
+  k.add('safetyYellow', rbox(0.22, 0.09, 0.26, 2, 0.03), 1.64, 0.855, -0.20);
   k.add('zinc', new THREE.CylinderGeometry(0.02, 0.02, 0.035, 10), 2.00, 0.80, 0);
   // 12V battery
-  k.add('machineDark', new RoundedBoxGeometry(0.26, 0.20, 0.19, 2, 0.02), 1.62, 0.90, -0.54);
-  k.add('blackMatte', new RoundedBoxGeometry(0.27, 0.03, 0.20, 2, 0.012), 1.62, 1.002, -0.54);
+  k.add('machineDark', rbox(0.26, 0.20, 0.19, 2, 0.02), 1.62, 0.90, -0.54);
+  k.add('blackMatte', rbox(0.27, 0.03, 0.20, 2, 0.012), 1.62, 1.002, -0.54);
   for (const dx of [-0.08, 0.08]) { k.add('zinc', new THREE.CylinderGeometry(0.02, 0.02, 0.035, 10), 1.62 + dx, 1.03, -0.54); k.add('rubber', new THREE.BoxGeometry(0.07, 0.02, 0.06), 1.62 + dx, 1.045, -0.50); }
-  k.add('red', new RoundedBoxGeometry(0.075, 0.026, 0.07, 2, 0.01), 1.70, 1.05, -0.54);
-  k.add('safetyYellow', new RoundedBoxGeometry(0.14, 0.012, 0.09, 2, 0.004), 1.55, 1.022, -0.54);
+  k.add('red', rbox(0.075, 0.026, 0.07, 2, 0.01), 1.70, 1.05, -0.54);
+  k.add('safetyYellow', rbox(0.14, 0.012, 0.09, 2, 0.004), 1.55, 1.022, -0.54);
   // fuse box + brake reservoir + coolant expansion tank
-  k.add('blackMatte', new RoundedBoxGeometry(0.28, 0.10, 0.22, 2, 0.02), 1.26, 0.865, 0.50);
-  for (const dz of [-0.06, 0.02]) k.add('orangeHVGloss', new RoundedBoxGeometry(0.05, 0.045, 0.06, 2, 0.014), 1.22, 0.925, 0.50 + dz);
-  k.add('safetyYellow', new RoundedBoxGeometry(0.11, 0.012, 0.10, 2, 0.004), 1.31, 0.92, 0.50);
-  k.add('plasticLight', new RoundedBoxGeometry(0.15, 0.12, 0.19, 2, 0.03), 0.97, 1.0, 0.60);
+  k.add('blackMatte', rbox(0.28, 0.10, 0.22, 2, 0.02), 1.26, 0.865, 0.50);
+  for (const dz of [-0.06, 0.02]) k.add('orangeHVGloss', rbox(0.05, 0.045, 0.06, 2, 0.014), 1.22, 0.925, 0.50 + dz);
+  k.add('safetyYellow', rbox(0.11, 0.012, 0.10, 2, 0.004), 1.31, 0.92, 0.50);
+  k.add('plasticLight', rbox(0.15, 0.12, 0.19, 2, 0.03), 0.97, 1.0, 0.60);
   k.add('blackMatte', new THREE.CylinderGeometry(0.035, 0.035, 0.03, 12), 0.97, 1.07, 0.65);
-  k.add('safetyYellow', new RoundedBoxGeometry(0.07, 0.025, 0.07, 2, 0.01), 0.97, 1.075, 0.56);
-  k.add('plasticLight', new RoundedBoxGeometry(0.20, 0.16, 0.22, 2, 0.05), 1.22, 0.94, -0.60);
+  k.add('safetyYellow', rbox(0.07, 0.025, 0.07, 2, 0.01), 0.97, 1.075, 0.56);
+  k.add('plasticLight', rbox(0.20, 0.16, 0.22, 2, 0.05), 1.22, 0.94, -0.60);
   k.add('blackMatte', new THREE.CylinderGeometry(0.04, 0.04, 0.035, 12), 1.22, 1.03, -0.60);
   // radiator + condenser + fans
-  k.add('aluDark', new RoundedBoxGeometry(0.055, 0.40, 1.06, 2, 0.02), 2.14, 0.62, 0);
-  for (const sz of [-1, 1]) k.add('plastic', new RoundedBoxGeometry(0.085, 0.43, 0.085, 2, 0.03), 2.14, 0.62, sz * 0.555);
+  k.add('aluDark', rbox(0.055, 0.40, 1.06, 2, 0.02), 2.14, 0.62, 0);
+  for (const sz of [-1, 1]) k.add('plastic', rbox(0.085, 0.43, 0.085, 2, 0.03), 2.14, 0.62, sz * 0.555);
   for (let i = 0; i < 11; i++) k.add('chromeDark', new THREE.BoxGeometry(0.012, 0.012, 1.0), 2.172, 0.45 + i * 0.034, 0);
-  k.add('aluDark', new RoundedBoxGeometry(0.035, 0.34, 0.94, 2, 0.015), 2.195, 0.60, 0);
+  k.add('aluDark', rbox(0.035, 0.34, 0.94, 2, 0.015), 2.195, 0.60, 0);
   for (const zc of [-0.27, 0.27]) {
     const shroud = new THREE.CylinderGeometry(0.165, 0.165, 0.07, 22, 1, true); shroud.rotateZ(Math.PI / 2); k.add('machineDark', shroud, 2.075, 0.62, zc);
     const ring = new THREE.TorusGeometry(0.165, 0.015, 8, 24); ring.rotateY(Math.PI / 2); k.add('machineDark', ring, 2.04, 0.62, zc);
@@ -1644,7 +1663,7 @@ export function makeChassisExtras() {
   }
   // A/C compressor + coolant & refrigerant hoses
   const comp = new THREE.CylinderGeometry(0.088, 0.088, 0.22, 18); comp.rotateZ(Math.PI / 2); k.add('machineBlue', comp, 1.94, 0.50, -0.34);
-  k.add('orangeHVGloss', new RoundedBoxGeometry(0.07, 0.06, 0.09, 2, 0.02), 2.06, 0.53, -0.34);
+  k.add('orangeHVGloss', rbox(0.07, 0.06, 0.09, 2, 0.02), 2.06, 0.53, -0.34);
   const tube = (pts, r, mat, seg = 16) => { const cv = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z))); k.add(mat, new THREE.TubeGeometry(cv, seg, r, 8, false)); };
   tube([[2.10, 0.82, 0.42], [1.86, 0.86, 0.36], [1.45, 0.88, 0.30], [1.06, 0.90, 0.30]], 0.032, 'rubber');
   tube([[2.10, 0.43, 0.46], [1.80, 0.42, 0.40], [1.35, 0.46, 0.32], [1.06, 0.52, 0.30]], 0.032, 'rubber');
@@ -1652,7 +1671,7 @@ export function makeChassisExtras() {
   tube([[1.72, 0.58, -0.34], [1.40, 0.62, -0.36], [1.05, 0.68, -0.36]], 0.024, 'alu');
   tube([[1.72, 0.50, -0.30], [1.90, 0.48, -0.20], [2.08, 0.52, -0.28]], 0.024, 'alu');
   // heater/AC module box against firewall (visible under dash from bay)
-  k.add('plastic', new RoundedBoxGeometry(0.26, 0.34, 0.66, 2, 0.05), 1.03, 0.86, -0.12);
+  k.add('plastic', rbox(0.26, 0.34, 0.66, 2, 0.05), 1.03, 0.86, -0.12);
   // rear drive shafts to hubs
   for (const sz of [-1, 1]) {
     addBeam(k, 'steelDark', V3(-1.35, 0.40, sz * 0.20), V3(-1.46, 0.37, sz * 0.74), 0.038, 0.038);
@@ -1663,77 +1682,108 @@ export function makeChassisExtras() {
 }
 
 // =============================================================================
-// ASSEMBLED CAR — progressive final-assembly stages 0..7
-//   base: painted body-in-white (complete closures)
-//   1 trim  2 cockpit  3 chassis  4 battery  5 glass  6 wheels  7 final trim/lights
+// ASSEMBLED CAR — progressive final-assembly stages 0..7 (template-cached)
+//   base painted BIW → 1 trim → 2 cockpit → 3 chassis → 4 battery → 5 glass → 6 wheels → 7 final
+// Color-independent stages are flattened once and cloned (shared geometry) across all cars;
+// exterior-only display cars are cached per wheel style and only swap the paint material.
 // =============================================================================
-export function createAssemblyCar({ colorHex = 0xe9eaec, wheelStyle = 0, cast = true, exteriorOnly = false } = {}) {
-  const g = new THREE.Group(); g.name = 'AssemblyCar';
-  const stages = {};
-  // base painted body
-  const biw = createBiwCar({ paint: colorHex, glass: false, cast });
-  biw.setStage(6);
-  g.add(biw.group); stages.base = biw.group;
-  const add = (name, obj) => { obj.name = name; g.add(obj); stages[name] = obj; return obj; };
-  if (!exteriorOnly) {
-    add('trim', makeInteriorBase());
-    add('cockpit', makeCockpitGroup());
-    // chassis: subframes + e-drive + 4 corners + extras
-    const chassis = new THREE.Group();
-    const fs = makeSubframe({ front: true }); fs.position.set(1.47, 0.43, 0); chassis.add(fs);
-    const rs = makeSubframe({ front: false }); rs.position.set(-1.47, 0.45, 0); chassis.add(rs);
-    const ed = makeEDrive(); ed.position.set(-1.43, 0.32, 0); chassis.add(ed);
-    for (const sx of [1, -1]) for (const sz of [1, -1]) {
-      const c = makeSuspensionCorner({ front: sx > 0, side: sz, wheelStyle: false });
-      c.position.set(sx * 1.47, 0.37, sz * 0.815); if (sz < 0) c.scale.z = -1; chassis.add(c);
-    }
-    chassis.add(makeChassisExtras());
-    add('chassis', chassis);
-    // battery pack
-    const bat = makeBatteryPack({ cover: true });
-    bat.position.set(0.03, 0.115, 0);
-    add('battery', bat);
-  } else {
-    for (const n of ['trim', 'cockpit', 'chassis', 'battery']) { const e = new THREE.Group(); add(n, e); }
+const ASM_STAGE_TPL = new Map();
+const ASM_EXT_TPL = new Map();
+const ASM_FINAL_TPL = new Map();
+const NO_SHADOW_STAGES = new Set(['trim', 'cockpit', 'chassis', 'battery', 'glass']);
+
+function buildAsmChassis() {
+  const chassis = new THREE.Group();
+  const fs = makeSubframe({ front: true }); fs.position.set(1.47, 0.43, 0); chassis.add(fs);
+  const rs = makeSubframe({ front: false }); rs.position.set(-1.47, 0.45, 0); chassis.add(rs);
+  const ed = makeEDrive(); ed.position.set(-1.43, 0.32, 0); chassis.add(ed);
+  for (const sx of [1, -1]) for (const sz of [1, -1]) {
+    const c = makeSuspensionCorner({ front: sx > 0, side: sz, wheelStyle: false });
+    c.position.set(sx * 1.47, 0.37, sz * 0.815); if (sz < 0) c.scale.z = -1; chassis.add(c);
   }
-  // glazing
-  add('glass', makeGlassSet());
-  // wheels
+  chassis.add(makeChassisExtras());
+  return chassis;
+}
+function buildAsmBattery() {
+  const w = new THREE.Group();
+  const bat = makeBatteryPack({ cover: true }); bat.position.set(0.03, 0.115, 0); w.add(bat);
+  return w;
+}
+function buildAsmWheels(style) {
   const wheels = new THREE.Group();
   for (const sx of [1, -1]) for (const sz of [1, -1]) {
-    const w = makeWheelAssembly({ style: wheelStyle % 3 });
+    const w = makeWheelAssembly({ style: (style + 3) % 3 });
     w.position.set(sx * 1.47, 0.37, sz * 0.815);
     if (sz < 0) w.rotation.y = Math.PI;
     wheels.add(w);
   }
-  add('wheels', wheels);
-  // final trim + bumpers + lights
-  const pmat = getPaintMat(colorHex);
-  const fin = new THREE.Group();
-  fin.add(makeFrontBumper(pmat)); fin.add(makeRearBumper(pmat)); fin.add(makeFinalLights()); fin.add(makeFinalTrim());
-  add('final', fin);
-  if (exteriorOnly) {
-    // every stage is visible at once for display/track cars → flatten the whole car into one draw-call group
-    for (const k of ['trim', 'cockpit', 'chassis', 'battery']) g.remove(stages[k]);
-    const merged = flattenGroup(g); merged.name = 'AssemblyCar';
-    if (!cast) merged.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-    merged.userData.kind = 'car';
-    return { group: merged, stages: { all: merged }, setStage: () => {} };
+  return wheels;
+}
+function asmStage(key, builder) {
+  let tpl = ASM_STAGE_TPL.get(key);
+  if (!tpl) { tpl = flattenGroup(builder()); tpl.name = key; tpl.traverse((o) => { if (o.isMesh) { o.castShadow = !(o.material.transparent || o.material.isMeshBasicMaterial); o.receiveShadow = true; } }); ASM_STAGE_TPL.set(key, tpl); }
+  const c = tpl.clone(true); c.name = key; return c;
+}
+function asmFinal(pmat) {
+  const key = pmat.uuid || pmat.name || String(pmat);
+  let tpl = ASM_FINAL_TPL.get(key);
+  if (!tpl) {
+    const fin = new THREE.Group();
+    fin.add(makeFrontBumper(pmat)); fin.add(makeRearBumper(pmat)); fin.add(makeFinalLights()); fin.add(makeFinalTrim());
+    tpl = flattenGroup(fin); tpl.name = 'final'; tpl.traverse((o) => { if (o.isMesh) { o.castShadow = !(o.material.transparent || o.material.isMeshBasicMaterial); o.receiveShadow = true; } });
+    ASM_FINAL_TPL.set(key, tpl);
   }
-  for (const k of ['trim', 'cockpit', 'chassis', 'battery', 'glass', 'wheels', 'final']) {
-    const src = stages[k]; if (!src) continue; const flat = flattenGroup(src); flat.name = k; g.remove(src); g.add(flat); stages[k] = flat;
-  }
-  g.traverse((o) => { if (o.isMesh) { o.castShadow = cast && !(o.material.transparent || o.material.isMeshBasicMaterial); o.receiveShadow = true; } });
-  function setStage(s) {
-    stages.trim.visible = s >= 1; stages.cockpit.visible = s >= 2; stages.chassis.visible = s >= 3;
-    stages.battery.visible = s >= 4; stages.glass.visible = s >= 5; stages.wheels.visible = s >= 6; stages.final.visible = s >= 7;
-  }
-  setStage(0);
-  g.userData.parts = stages;
-  g.userData.kind = 'car';
-  return { group: g, stages, setStage };
+  const c = tpl.clone(true); c.name = 'final'; return c;
+}
+function asmExteriorTemplate(style) {
+  const s = (style + 3) % 3;
+  let tpl = ASM_EXT_TPL.get(s); if (tpl) return tpl;
+  const paint = PM.paintSlot;
+  const g = new THREE.Group();
+  const biw = createBiwCar({ paint, glass: false, cast: false }); biw.setStage(6); g.add(biw.group);
+  g.add(asmStage('glass', makeGlassSet));
+  g.add(asmStage('wheels|' + s, () => buildAsmWheels(s)));
+  g.add(asmFinal(paint));
+  tpl = flattenGroup(g); tpl.name = 'AssemblyCar'; tpl.userData.kind = 'car';
+  ASM_EXT_TPL.set(s, tpl); return tpl;
 }
 
+export function createAssemblyCar({ colorHex = 0xe9eaec, wheelStyle = 0, cast = true, exteriorOnly = false } = {}) {
+  const pmat = getPaintMat(colorHex);
+  if (exteriorOnly) {
+    const merged = asmExteriorTemplate(wheelStyle).clone(true);
+    merged.name = 'AssemblyCar'; merged.userData.kind = 'car';
+    merged.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.material === PM.paintSlot) o.material = pmat;
+      o.castShadow = cast && !(o.material.transparent || o.material.isMeshBasicMaterial);
+      o.receiveShadow = true;
+    });
+    return { group: merged, stages: { all: merged }, setStage: () => {} };
+  }
+  const g = new THREE.Group(); g.name = 'AssemblyCar';
+  const stages = {};
+  const biw = createBiwCar({ paint: colorHex, glass: false, cast }); biw.setStage(6);
+  g.add(biw.group); stages.base = biw.group;
+  const add = (name, obj) => { obj.name = name; g.add(obj); stages[name] = obj; return obj; };
+  add('trim', asmStage('trim', makeInteriorBase));
+  add('cockpit', asmStage('cockpit', makeCockpitGroup));
+  add('chassis', asmStage('chassis', buildAsmChassis));
+  add('battery', asmStage('battery', buildAsmBattery));
+  add('glass', asmStage('glass', makeGlassSet));
+  add('wheels', asmStage('wheels|' + ((wheelStyle + 3) % 3), () => buildAsmWheels(wheelStyle)));
+  add('final', asmFinal(pmat));
+  for (const k of NO_SHADOW_STAGES) { const st = stages[k]; if (st) st.traverse((o) => { if (o.isMesh) o.castShadow = false; }); }
+  if (!cast) g.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  function setStage(s, lite = false) {
+    // lite = far overview LOD: enclosed interior sub-assemblies are sub-pixel from campus altitude
+    stages.trim.visible = s >= 1 && !lite; stages.cockpit.visible = s >= 2 && !lite; stages.chassis.visible = s >= 3 && !lite;
+    stages.battery.visible = s >= 4 && !lite; stages.glass.visible = s >= 5; stages.wheels.visible = s >= 6; stages.final.visible = s >= 7;
+  }
+  setStage(0);
+  g.userData.parts = stages; g.userData.kind = 'car';
+  return { group: g, stages, setStage };
+}
 // =============================================================================
 // STAMPING: steel coil, blank, stamped panels (for press line / transit)
 // =============================================================================
@@ -1762,18 +1812,18 @@ export function makeStampedPart(kind = 'door') {
     k.add('biw', g); return k.build({ name: 'stampedSide' });
   }
   // blank / generic ribbed blank
-  k.add('biwRaw', new RoundedBoxGeometry(1.9, 0.022, 1.15, 2, 0.02), 0, 0, 0);
-  for (let i = 0; i < 3; i++) k.add('biwDark', new RoundedBoxGeometry(1.76, 0.018, 0.07, 2, 0.02), 0, 0.018, -0.32 + i * 0.32);
+  k.add('biwRaw', rbox(1.9, 0.022, 1.15, 2, 0.02), 0, 0, 0);
+  for (let i = 0; i < 3; i++) k.add('biwDark', rbox(1.76, 0.018, 0.07, 2, 0.02), 0, 0.018, -0.32 + i * 0.32);
   return k.build({ name: 'blank' });
 }
 
 // simple skid geometry for line cars (exported for assembly/body)
 export function makeAssemblySkid() {
   const k = new Kit();
-  k.add('steelDark', new RoundedBoxGeometry(5.25, 0.12, 2.2, 2, 0.03), 0, 0.10, 0);
-  k.add('stripeOrange', new RoundedBoxGeometry(5.4, 0.09, 0.16, 2, 0.03), 0, 0.175, 1.06);
-  k.add('stripeOrange', new RoundedBoxGeometry(5.4, 0.09, 0.16, 2, 0.03), 0, 0.175, -1.06);
-  for (const sx of [-1.78, 1.78]) for (const sz of [-0.55, 0.55]) k.add('steelBlue', new RoundedBoxGeometry(0.18, 0.16, 0.18, 2, 0.03), sx, 0.22, sz);
+  k.add('steelDark', rbox(5.25, 0.12, 2.2, 2, 0.03), 0, 0.10, 0);
+  k.add('stripeOrange', rbox(5.4, 0.09, 0.16, 2, 0.03), 0, 0.175, 1.06);
+  k.add('stripeOrange', rbox(5.4, 0.09, 0.16, 2, 0.03), 0, 0.175, -1.06);
+  for (const sx of [-1.78, 1.78]) for (const sz of [-0.55, 0.55]) k.add('steelBlue', rbox(0.18, 0.16, 0.18, 2, 0.03), sx, 0.22, sz);
   return k.build({ name: 'skid' });
 }
 
@@ -1784,23 +1834,23 @@ export function makeCockpitModule() {
   const g = new THREE.Group(); g.name = 'cockpitModule';
   const k = new Kit();
   // IP beam top pad + soft fascia + lower panel + decor strip
-  k.add('dashSoft', new RoundedBoxGeometry(0.46, 0.16, 1.58, 2, 0.06), 0, 0.06, 0);
-  k.add('dashSoft', new RoundedBoxGeometry(0.17, 0.21, 1.56, 2, 0.05), 0.10, -0.09, 0);
-  k.add('plastic', new RoundedBoxGeometry(0.15, 0.17, 1.44, 2, 0.04), 0.10, -0.25, 0);
-  k.add('dashTrim', new RoundedBoxGeometry(0.024, 0.04, 1.48, 2, 0.012), 0.192, -0.03, 0);
-  k.add('ledAmber', new RoundedBoxGeometry(0.012, 0.008, 1.38, 2, 0.003), 0.205, -0.058, 0);
+  k.add('dashSoft', rbox(0.46, 0.16, 1.58, 2, 0.06), 0, 0.06, 0);
+  k.add('dashSoft', rbox(0.17, 0.21, 1.56, 2, 0.05), 0.10, -0.09, 0);
+  k.add('plastic', rbox(0.15, 0.17, 1.44, 2, 0.04), 0.10, -0.25, 0);
+  k.add('dashTrim', rbox(0.024, 0.04, 1.48, 2, 0.012), 0.192, -0.03, 0);
+  k.add('ledAmber', rbox(0.012, 0.008, 1.38, 2, 0.003), 0.205, -0.058, 0);
   // binnacle + cluster housing + centre screen housing + vents
-  k.add('dashSoft', new RoundedBoxGeometry(0.25, 0.05, 0.40, 2, 0.03), -0.02, 0.165, 0.40);
-  k.add('blackGloss', new RoundedBoxGeometry(0.055, 0.13, 0.36, 2, 0.03), -0.04, 0.085, 0.40);
-  k.add('blackGloss', new RoundedBoxGeometry(0.045, 0.29, 0.46, 2, 0.03), 0.20, 0.02, 0);
-  k.add('chromeDark', new RoundedBoxGeometry(0.02, 0.31, 0.02, 2, 0.006), 0.228, 0.02, 0.235);
-  k.add('chromeDark', new RoundedBoxGeometry(0.02, 0.31, 0.02, 2, 0.006), 0.228, 0.02, -0.235);
-  for (const vz of [0.24, -0.24]) { k.add('chromeDark', new RoundedBoxGeometry(0.03, 0.06, 0.17, 2, 0.02), 0.195, -0.115, vz); for (const dy of [-0.016, 0.016]) k.add('blackMatte', new THREE.BoxGeometry(0.018, 0.012, 0.14), 0.208, -0.115 + dy, vz); }
+  k.add('dashSoft', rbox(0.25, 0.05, 0.40, 2, 0.03), -0.02, 0.165, 0.40);
+  k.add('blackGloss', rbox(0.055, 0.13, 0.36, 2, 0.03), -0.04, 0.085, 0.40);
+  k.add('blackGloss', rbox(0.045, 0.29, 0.46, 2, 0.03), 0.20, 0.02, 0);
+  k.add('chromeDark', rbox(0.02, 0.31, 0.02, 2, 0.006), 0.228, 0.02, 0.235);
+  k.add('chromeDark', rbox(0.02, 0.31, 0.02, 2, 0.006), 0.228, 0.02, -0.235);
+  for (const vz of [0.24, -0.24]) { k.add('chromeDark', rbox(0.03, 0.06, 0.17, 2, 0.02), 0.195, -0.115, vz); for (const dy of [-0.016, 0.016]) k.add('blackMatte', new THREE.BoxGeometry(0.018, 0.012, 0.14), 0.208, -0.115 + dy, vz); }
   // steering column + column shroud
   k.add('steelDark', new THREE.CylinderGeometry(0.045, 0.05, 0.34, 14), -0.10, 0.075, 0.40, 0, 0, Math.PI / 2);
-  k.add('blackMatte', new RoundedBoxGeometry(0.16, 0.09, 0.13, 2, 0.03), -0.02, 0.075, 0.40);
-  k.add('dashSoft', new RoundedBoxGeometry(0.12, 0.09, 0.55, 2, 0.03), -0.03, -0.20, -0.50);
-  k.add('dashSoft', new RoundedBoxGeometry(0.12, 0.09, 0.44, 2, 0.03), 0.02, -0.22, 0.48);
+  k.add('blackMatte', rbox(0.16, 0.09, 0.13, 2, 0.03), -0.02, 0.075, 0.40);
+  k.add('dashSoft', rbox(0.12, 0.09, 0.55, 2, 0.03), -0.03, -0.20, -0.50);
+  k.add('dashSoft', rbox(0.12, 0.09, 0.44, 2, 0.03), 0.02, -0.22, 0.48);
   g.add(k.build({ name: 'cockpitModuleKit' }));
   // centre touchscreen UI + steering wheel
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.40, 0.265), screenMaterial('main'));
@@ -1817,12 +1867,12 @@ export function makeCarryGlass(kind = 'windshield') {
   const g = new THREE.Group(); g.name = 'carryGlass';
   const k = new Kit();
   const W = kind === 'windshield' ? 1.42 : 1.26, H = kind === 'windshield' ? 0.98 : 0.72;
-  k.add('glassAuto', new RoundedBoxGeometry(W, 0.022, H, 2, 0.012), 0, 0.46, 0);
+  k.add('glassAuto', rbox(W, 0.022, H, 2, 0.012), 0, 0.46, 0);
   for (const sz of [-1, 1]) {
-    k.add('frit', new RoundedBoxGeometry(W, 0.026, 0.055, 2, 0.01), 0, 0.46, sz * (H / 2 - 0.02));
-    k.add('frit', new RoundedBoxGeometry(0.055, 0.026, H, 2, 0.01), sz * (W / 2 - 0.02), 0.46, 0);
+    k.add('frit', rbox(W, 0.026, 0.055, 2, 0.01), 0, 0.46, sz * (H / 2 - 0.02));
+    k.add('frit', rbox(0.055, 0.026, H, 2, 0.01), sz * (W / 2 - 0.02), 0.46, 0);
   }
-  if (kind === 'windshield') k.add('blackMatte', new RoundedBoxGeometry(0.14, 0.055, 0.10, 2, 0.02), 0, 0.50, -H / 2 + 0.10);
+  if (kind === 'windshield') k.add('blackMatte', rbox(0.14, 0.055, 0.10, 2, 0.02), 0, 0.50, -H / 2 + 0.10);
   g.add(k.build({ name: 'glassPart', cast: false }));
   return g;
 }

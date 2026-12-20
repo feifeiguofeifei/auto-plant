@@ -552,17 +552,16 @@ function buildProvingGround(ctx, g) {
   const outerColors = [0xb4202c, 0xe9eaec, 0x17386b, 0x3d4650, 0x1f5a4a, 0xaeb6bd];
   const outerCars = [];
   for (let i = 0; i < 6; i++) {
-    const ac = createAssemblyCar({ colorHex: outerColors[i], wheelStyle: i % 3, exteriorOnly: true, cast: false }); ac.setStage(7);
-    const car = ac.group; trackG.add(car);
+    // high-speed oval uses the lightweight lofted E7 body (≈2.9k tris / 7 draws) — background fleet LOD
+    const car = createCar({ variant: 'full', color: outerColors[i], cast: false }); car.userData.keepInOverviewLod = true; trackG.add(car);
     outerCars.push({ car, phase: i / 6 + 0.02 * i, lap: 62 + i * 1.1 });
   }
   const innerCars = [];
   for (let i = 0; i < 2; i++) {
-    const ac = createAssemblyCar({ colorHex: i ? 0xaeb6bd : 0xe9eaec, wheelStyle: (i + 1) % 3, exteriorOnly: true, cast: false }); ac.setStage(7);
-    const car = ac.group; trackG.add(car);
+    const car = createCar({ variant: 'full', color: i ? 0xaeb6bd : 0xe9eaec, cast: false }); car.userData.keepInOverviewLod = true; trackG.add(car);
     innerCars.push({ car, phase: i * 0.5, lap: 36 + i * 2 });
   }
-  const skidCar = (() => { const ac = createAssemblyCar({ colorHex: 0xff6426, wheelStyle: 2, exteriorOnly: true, cast: false }); ac.setStage(7); trackG.add(ac.group); return ac.group; })();
+  const skidCar = createCar({ variant: 'full', color: 0xff6426, cast: false }); skidCar.userData.keepInOverviewLod = true; trackG.add(skidCar);
 
   const tmp = new THREE.Vector3();
   function placeOnCurve(curve, obj, p, y = 0.145) {

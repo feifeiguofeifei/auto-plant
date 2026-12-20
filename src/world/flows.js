@@ -158,7 +158,7 @@ export function buildFlows(ctx) {
     const N = 9, loopLen = len - 3.4, s0 = 1.7, speed = 3.4;
     const parts = [];
     for (let i = 0; i < N; i++) {
-      const grp = new THREE.Group();
+      const grp = new THREE.Group(); grp.userData.lodDynamic = true;
       const hg = new StaticBatch(grp, mats);
       const top = roofY - 0.78, hy = 8.78;
       hg.boxAt(0.5, 0.24, 0.5, 'machineDark', 0, top, 0);
@@ -202,7 +202,7 @@ export function buildFlows(ctx) {
     const movers = [];
     const colors = [0, 0, 0];
     for (let i = 0; i < N; i++) {
-      const grp = new THREE.Group();
+      const grp = new THREE.Group(); grp.userData.lodDynamic = true;
       const skid = new THREE.Mesh(new THREE.BoxGeometry(5.25, 0.22, 2.25), mats.steelBlue); skid.position.y = 0.72; skid.castShadow = true; grp.add(skid);
       const rail = new THREE.Mesh(new THREE.BoxGeometry(5.45, 0.12, 0.18), mats.safetyYellow); rail.position.set(0, 0.85, 1.08); grp.add(rail);
       const rail2 = rail.clone(); rail2.position.z = -1.08; grp.add(rail2);
@@ -236,7 +236,7 @@ export function buildFlows(ctx) {
     const colors = [CAR_COLORS[0].hex, CAR_COLORS[3].hex, CAR_COLORS[1].hex, CAR_COLORS[5].hex, CAR_COLORS[4].hex, CAR_COLORS[2].hex];
     const movers = [];
     for (let i = 0; i < N; i++) {
-      const grp = new THREE.Group();
+      const grp = new THREE.Group(); grp.userData.lodDynamic = true;
       const hg = new StaticBatch(grp, mats);
       const top = roofY - 0.86, bodyTopY = 2.18 + 1.58;
       hg.boxAt(0.7, 0.3, 0.7, 'machineDark', 0, top, 0);
@@ -276,9 +276,8 @@ export function buildFlows(ctx) {
     const colors = [CAR_COLORS[0].hex, CAR_COLORS[1].hex, CAR_COLORS[3].hex, CAR_COLORS[5].hex];
     const movers = [];
     for (let i = 0; i < N; i++) {
-      const grp = new THREE.Group();
-      const ac = createAssemblyCar({ colorHex: colors[i % colors.length], wheelStyle: i % 3, cast: false, exteriorOnly: true }); ac.setStage(7);
-      ac.group.position.set(0, 0.02, 0); grp.add(ac.group);
+      const grp = new THREE.Group(); grp.userData.lodDynamic = true;
+      const car = createCar({ variant: 'full', color: colors[i % colors.length], cast: false }); car.position.set(0, 0.02, 0); grp.add(car);
       bg.add(grp); movers.push({ grp, s: 0 });
     }
     function update(t) {
