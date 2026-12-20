@@ -171,7 +171,7 @@ export function buildLogistics(ctx) {
   b.boxAt(200, 0.5, 2.6, 'steelDark', -276, 0.3, zOut);
   b.boxAt(198, 2.2, 0.18, 'steelDark', -276, 0.3, zOut + 1.36, 0, 28.6, 0, 0, 0, 0);
   b.boxAt(198, 0.14, 0.2, 'safetyYellow', -276, 0.62, zOut + 1.34, 0, 0, 0, true, false);
-  for (let i = 0; i < 44; i++) b.cylAt(0.14, 0.14, 2.2, 8, 'chrome', -372 + i * 4.5, 0.62, zOut, 0, 0, Math.PI / 2, false, false);
+  for (let i = 0; i < 364; i++) b.cylAt(0.14, 0.14, 2.3, 8, 'chrome', -373 + i * 0.55, 0.62, zOut, Math.PI / 2, 0, 0, false, false);
   // conveyor guard rails
   for (const sz of [-1.25, 1.25]) b.boxAt(198, 0.1, 0.08, 'stripeBlue', -276, 1.1, zOut + sz, 0, 0, 0, true, false);
   for (let x = -372; x <= -180; x += 12) for (const sz of [-1.25, 1.25]) b.boxAt(0.08, 0.5, 0.08, 'stripeBlue', x, 0.86, zOut + sz, 0, 0, 0, true, false);
@@ -184,7 +184,7 @@ export function buildLogistics(ctx) {
   b.boxAt(2.5, 0.14, 3.1, 'steelBlue', -240, 2.95, zOut);
   // receiving conveyor along north strip z=-246
   b.boxAt(160, 0.5, 2.4, 'steelDark', -288, 0.3, -246);
-  for (let i = 0; i < 36; i++) b.cylAt(0.13, 0.13, 2.0, 8, 'chrome', -364 + i * 4.4, 0.6, -246, 0, 0, Math.PI / 2, false, false);
+  for (let i = 0; i < 320; i++) b.cylAt(0.13, 0.13, 2.0, 8, 'chrome', -364 + i * 0.5, 0.6, -246, Math.PI / 2, 0, 0, false, false);
 
   // ============================================================ WMS CONTROL ROOM (east strip)
   {
@@ -236,8 +236,8 @@ export function buildLogistics(ctx) {
     for (let k = 0; k < 3; k++) {
       const px = dx - 5.5 + k * 5.4, pz = -246.5 + (k % 2) * 2.6;
       if (i % 2 === 1 && k === 2) continue;
-      b.boxAt(2.5, 0.16, 2.0, 'wood', px, 0.2, pz);
-      b.boxAt(2.34, 1.6, 1.86, k % 2 ? 'rackOrange' : 'machineGrey', px, 1.1, pz);
+      b.boxAt(2.5, 0.16, 2.0, 'wood', px, 0.14, pz);   // pallet bottom on floor (0.06), top 0.22
+      b.boxAt(2.34, 1.6, 1.86, k % 2 ? 'rackOrange' : 'machineGrey', px, 1.02, pz);
     }
   });
 
@@ -245,9 +245,10 @@ export function buildLogistics(ctx) {
   const cartonMats = [0xb78f5e, 0xc7a36f, 0x3f6fa0, 0xd3c7b1, 0x48658b].map((c, i) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.82 }));
   const cartons = [];
   for (let i = 0; i < 10; i++) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.35 + (i % 3) * 0.2, 1.8), cartonMats[i % cartonMats.length]);
+    const h = 1.35 + (i % 3) * 0.2;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(2.2, h, 1.8), cartonMats[i % cartonMats.length]);
     m.castShadow = true; g.add(m);
-    cartons.push({ m, phase: i / 10 });
+    cartons.push({ m, h, phase: i / 10 });
   }
   // packing benches at outbound end
   for (let k = 0; k < 3; k++) {
@@ -320,8 +321,7 @@ export function buildLogistics(ctx) {
     // outbound cartons
     for (const c of cartons) {
       const p = frac(t / 48 + c.phase);
-      c.m.position.set(-374 + p * 196, 0.72 + 0.68, -138);
-      // scale mismatch of box heights: sit bottoms at belt top
+      c.m.position.set(-374 + p * 196, 0.76 + c.h / 2, zOut); // bottom on roller top 0.76 (roller r 0.14 at y 0.62)
     }
     // shuttles between packing and WMS (linear ping-pong along x=-179..-172 at z=-131.5)
     for (const sh of shuttles) {

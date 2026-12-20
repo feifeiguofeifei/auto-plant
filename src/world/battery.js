@@ -67,15 +67,54 @@ export function buildBattery(ctx) {
 
   // slots: entry(49) → modules(76) → laser(112) → lid/seal(140) → EOL(168) → exit(194)
   const slotX = [49, 76, 112, 140, 168, 194], NS = slotX.length, T_cycle = 48, MOVE = 0.28;
-  const PACK_BASE_Y = 0.52;
+  const PACK_DECK_Y = 0.54;                 // conveyor deck top (graphite surface)
+  const PACK_PALLET_H = 0.10;               // locating pallet height
+  const PACK_BASE_Y = PACK_DECK_Y + PACK_PALLET_H + 0.025; // pack origin: cooling plate bottom (-0.025) sits on pallet top (0.64)
+  // locating pallet (cradle) shared by all six packs: pack physically rests on the pallet deck and is held by four corner clamps
+  const packPalletTpl = (() => {
+    const tpl = new THREE.Group();
+    const pb = new StaticBatch(tpl, mats);
+    for (const sz of [-0.78, 0.78]) { pb.boxAt(2.86, 0.07, 0.16, 'steelBlue', 0, 0.035, sz); pb.boxAt(2.70, 0.03, 0.14, 'steelDark', 0, 0.010, sz); }
+    pb.boxAt(2.62, 0.05, 1.54, 'machineDark', 0, 0.075, 0);
+    for (const sx of [-1.23, 1.23]) for (const sz of [-0.84, 0.84]) {
+      pb.boxAt(0.12, 0.22, 0.12, 'steelBlue', sx, 0.20, sz);
+      pb.boxAt(0.16, 0.06, 0.16, 'safetyYellow', sx, 0.32, sz);
+    }
+    for (const sz of [-0.84, 0.84]) pb.boxAt(2.34, 0.07, 0.10, 'steelLight', 0, 0.135, sz);
+    for (const sx of [-1.23, 1.23]) pb.boxAt(0.10, 0.07, 1.56, 'steelLight', sx, 0.135, 0);
+    pb.boxAt(0.5, 0.05, 0.3, 'screenCyan', -1.29, 0.16, 0.3, 0, 0, 0, false, false);
+    pb.flush();
+    return tpl;
+  })();
   const packs = [];
   for (let i = 0; i < NS; i++) {
-    const pg = makeBatteryPack({ cover: true });
+    const pg = new THREE.Group(); pg.name = 'BatteryPack';
+    const pal = packPalletTpl.clone(true); pal.position.y = -(PACK_PALLET_H + 0.025); pg.add(pal);
+    const packG = makeBatteryPack({ cover: true });
+    packG.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    pg.add(packG);
     pg.position.set(slotX[i], PACK_BASE_Y, zB);
-    pg.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     g.add(pg);
-    packs.push({ pg, pack: pg.userData.pack, phase: i / NS, stage: -1 });
+    packs.push({ pg, pack: packG.userData.pack, phase: i / NS, stage: -1 });
   }
+
+  // overhead lid drop gantry at the lid/seal station (x=140): vacuum cups carry the real lid down onto the pack
+  for (const sx of [-2.4, 2.4]) for (const sz of [-1.7, 1.7]) b.boxAt(0.24, 3.95, 0.24, 'stripeGreen', 140 + sx, 2.05, zB + sz);
+  for (const sz of [-1.7, 1.7]) b.boxAt(5.05, 0.26, 0.26, 'stripeGreen', 140, 4.12, zB + sz);
+  for (const sx of [-2.4, 2.4]) b.boxAt(0.26, 0.26, 3.65, 'stripeGreen', 140 + sx, 4.12, zB);
+  b.boxAt(5.0, 0.16, 0.22, 'steelBlue', 140, 3.82, zB);
+  const lidHead = new THREE.Group(); g.add(lidHead);
+  {
+    const lh = new StaticBatch(lidHead, mats);
+    lh.boxAt(2.42, 0.10, 1.66, 'machineGrey', 0, 0, 0);
+    for (const cx of [-1.0, 1.0]) for (const cz of [-0.62, 0.62]) lh.cylAt(0.065, 0.075, 0.10, 10, 'rubber', cx, -0.10, cz);
+    lh.boxAt(2.5, 0.06, 0.14, 'safetyYellow', 0, 0.07, 0.77, 0, 0, 0, true, false);
+    lh.boxAt(2.5, 0.06, 0.14, 'safetyYellow', 0, 0.07, -0.77, 0, 0, 0, true, false);
+    lh.boxAt(0.28, 0.16, 0.28, 'steelBlue', 0, 0.12, 0);
+    lh.flush();
+  }
+  const lidRod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 10), mats.steelDark); g.add(lidRod);
+  const lidHook = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.20, 0.36), mats.machineDark); g.add(lidHook);
 
   // ============================================================ IK ROBOTS + REAL RACKS
   const tipV = new THREE.Vector3(), workV = new THREE.Vector3();
@@ -181,7 +220,7 @@ export function buildBattery(ctx) {
     ].map(([x, z]) => new THREE.Vector3(x, 0.09, z)), true, 'centripetal', 0.4);
     for (let i = 0; i < 2; i++) {
       const a = createAGV({ payload: 'empty', accent: i ? 0x2fc7d8 : 0xff6426 });
-      const pk = makeBatteryPack({ cover: true }); pk.scale.set(0.86, 0.86, 0.86); pk.position.y = 0.60; a.add(pk);
+      const pk = makeBatteryPack({ cover: true }); pk.scale.set(0.86, 0.86, 0.86); pk.position.y = 0.622; a.add(pk); // bottom rests on AGV deck top 0.60
       g.add(a); agvs.push({ a, phase: i === 0 ? 0.1 : 0.6, loop });
     }
   }
@@ -238,6 +277,7 @@ export function buildBattery(ctx) {
     const gph = frac(t / T_cycle), lineLocal = frac(gph * NS);
     // ---- packs motion + visible sub-assemblies
     const packXs = [];
+    let lidLift = -1;
     for (const p of packs) {
       const ph = frac(t / T_cycle + p.phase);
       const sf = ph * NS, slot = Math.floor(sf), local = sf - slot;
@@ -259,10 +299,23 @@ export function buildBattery(ctx) {
       P.hvbox.visible = stage >= 2 || stage === 1; // HVBMS box present with modules
       P.lid.visible = stage >= 3;
       if (stage === 3) {
-        const k = local < 0.55 ? 0 : smoothstep(0, 0.35, (local - 0.55) / 0.35);
+        const leaving = slot === 3 && local < MOVE; // pack has left the lid station: lid stays closed while moving to EOL
+        const k = leaving ? 1 : (local < 0.55 ? 0 : smoothstep(0, 0.35, (local - 0.55) / 0.35));
         P.lid.position.y = (1 - k) * 0.62;
         P.lid.rotation.z = (1 - k) * 0.05;
+        if (!leaving && slot === 2 && vis) lidLift = P.lid.position.y;
       } else { P.lid.position.y = 0; P.lid.rotation.z = 0; }
+    }
+    // lid gantry head rides on the lid while hovering/lowering, releases once the lid is seated
+    if (lidLift > 0.004) {
+      const headY = PACK_BASE_Y + 0.341 + lidLift + 0.15;
+      lidHead.visible = lidRod.visible = lidHook.visible = true;
+      lidHead.position.set(140, headY, zB);
+      lidHook.position.set(140, headY + 0.16, zB);
+      const rb = headY + 0.27, rl = Math.max(0.05, 3.74 - rb);
+      lidRod.scale.y = rl; lidRod.position.set(140, rb + rl / 2, zB);
+    } else {
+      lidHead.visible = lidRod.visible = lidHook.visible = false;
     }
     const dwellAt = (x0) => packXs.some((x) => x !== null && Math.abs(x - x0) < 0.25);
 

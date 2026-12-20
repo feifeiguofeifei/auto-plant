@@ -231,21 +231,31 @@ export function buildPaint(ctx) {
     b.boxAt(0.24, 0.3, 2.6, 'steelBlue', x, 8.8, zLine);
   }
 
-  // hanger geometry
+  // hanger tooling: a rail-riding trolley stays on the overhead track; the spreader + sill clamps hang from it on hoist cables
+  // and are lowered into the dip tanks while the trolley remains on the rail.
+  const addGeoBox = (arr, w, h, d, x, y, z) => { const gg = new THREE.BoxGeometry(w, h, d); gg.translate(x, y, z); arr.push(gg); };
+  const trolleyParts = [];
+  // wheel blocks sitting on the rail top (rail: y 7.10..7.40, z ±0.42)
+  for (const cx of [-0.20, 0.20]) for (const cz of [-0.42, 0.42]) addGeoBox(trolleyParts, 0.16, 0.12, 0.14, cx, 7.46, cz);
+  addGeoBox(trolleyParts, 0.56, 0.10, 1.18, 0, 7.55, 0);       // carriage plate over both rails
+  addGeoBox(trolleyParts, 0.28, 0.48, 0.22, 0, 7.27, 0);       // drop arm between the rails
+  addGeoBox(trolleyParts, 0.44, 0.24, 0.36, 0, 6.95, 0);       // hoist housing
+  const trolleyGeo = mergeBoxes(trolleyParts);
+
   const hangerParts = [];
-  const addHP = (w, h, d, x, y, z) => { const gg = new THREE.BoxGeometry(w, h, d); gg.translate(x, y, z); hangerParts.push(gg); };
-  addHP(0.24, 0.24, 2.4, 0, 7.18, 0);          // trolley top bar
-  addHP(0.7, 0.32, 0.7, 0, 7.02, 0);           // trolley body
-  addHP(3.1, 0.2, 0.24, 0, 4.45, 0);           // spreader beam above body
-  for (const sx of [-1.35, 1.35]) for (const sz of [-0.55, 0.55]) {
-    // vertical rods from spreader down to body sill clamps (body origin at 2.62 -> sills at ~2.95)
-    addHP(0.09, 1.55, 0.09, sx, 3.68, sz > 0 ? 0.95 : -0.95);
-    addHP(0.09, 0.09, 0.9, sx, 2.95, sz > 0 ? 1.0 : -1.0);
-    addHP(0.3, 0.16, 0.3, sx, 2.94, 0.94);
-    addHP(0.3, 0.16, 0.3, sx, 2.94, -0.94);
+  addGeoBox(hangerParts, 3.10, 0.20, 0.24, 0, 4.45, 0);        // spreader cross beam
+  for (const sx of [-1.35, 1.35]) addGeoBox(hangerParts, 0.16, 0.16, 2.10, sx, 4.45, 0); // spreader side beams
+  addGeoBox(hangerParts, 0.34, 0.16, 0.34, 0, 4.63, 0);        // hoist lug
+  // four drop rods from the spreader side beams down to clamp heads that pinch the real rocker/sill flange
+  // (body origin at 2.62 → outer rocker 2.97..3.12; clamp head spans 2.92..3.10 over the skin at z ±0.976)
+  for (const sx of [-1.35, 1.35]) for (const sz of [-1, 1]) {
+    addGeoBox(hangerParts, 0.08, 1.27, 0.08, sx, 3.735, sz * 0.96);
+    addGeoBox(hangerParts, 0.30, 0.18, 0.26, sx, 3.01, sz * 0.958);
+    addGeoBox(hangerParts, 0.05, 0.22, 0.05, sx + Math.sign(sx) * 0.08, 3.16, sz * 1.04);
   }
-  // merge hanger using BufferGeometryUtils style manual
   const hangerGeo = mergeBoxes(hangerParts);
+  const cableGeo = new THREE.CylinderGeometry(0.028, 0.028, 1, 6);
+  const CABLE_TOP = 6.83, SPREADER_TOP = 4.55, CABLE_REST = CABLE_TOP - SPREADER_TOP;
 
   // Entry portal (masks the new body emerging onto the line)
   b.boxAt(6.0, 0.45, 11.4, 'graphite', 33, 4.72, zLine);
@@ -267,14 +277,18 @@ export function buildPaint(ctx) {
   const hangerMat = mats.steelDark;
   for (let i = 0; i < 11; i++) {
     const rootG = new THREE.Group(); rootG.userData.lodDynamic = true;
-    const hanger = new THREE.Mesh(hangerGeo, hangerMat); hanger.castShadow = false; rootG.add(hanger);
+    const trolley = new THREE.Mesh(trolleyGeo, hangerMat); trolley.castShadow = false; rootG.add(trolley);
+    const lift = new THREE.Group(); rootG.add(lift);
+    const hanger = new THREE.Mesh(hangerGeo, hangerMat); hanger.castShadow = false; lift.add(hanger);
     const matCar = new THREE.MeshPhysicalMaterial({ color: 0x9aa2a9, metalness: 0.86, roughness: 0.42, clearcoat: 0.0, clearcoatRoughness: 0.6, envMapIntensity: 1.0 });
     const biw = createBiwCar({ paint: matCar, glass: false, cast: true });
     biw.setStage(5);
     biw.group.position.set(0, 2.62, 0);
-    rootG.add(biw.group);
+    lift.add(biw.group);
+    const cables = [];
+    for (const cx of [-0.42, 0.42]) { const c = new THREE.Mesh(cableGeo, hangerMat); c.position.set(cx, CABLE_TOP - CABLE_REST / 2, 0); rootG.add(c); cables.push(c); }
     g.add(rootG);
-    bodyCars.push({ rootG, biw, matCar, colorHex: colorsHex[(i * 2 + 1) % colorsHex.length], phase: i / 11, lastStage: -1 });
+    bodyCars.push({ rootG, lift, cables, biw, matCar, colorHex: colorsHex[(i * 2 + 1) % colorsHex.length], phase: i / 11, lastStage: -1 });
   }
 
   // ---------------------------------------------------------------- COLOR KITCHEN (调漆间) + utility area
@@ -399,8 +413,8 @@ export function buildPaint(ctx) {
     const drumMats = ['robotOrange', 'stripeCyan', 'white', 'safetyYellow'];
     for (let k = 0; k < 4; k++) {
       const dm = new THREE.MeshStandardMaterial({ color: k === 0 ? 0xe08a2e : k === 1 ? 0x2c9fc4 : k === 2 ? 0xeff2f4 : 0xd7b63c, roughness: 0.34, metalness: 0.4 });
-      const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.78, 16), dm); drum.position.set(-0.8 + k * 0.58, 1.12, k % 2 ? 0.25 : -0.25); drum.castShadow = true; cg.add(drum);
-      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.07, 16), mats.steelLight); lid.position.set(-0.8 + k * 0.58, 1.54, k % 2 ? 0.25 : -0.25); cg.add(lid);
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.78, 16), dm); drum.position.set(-0.8 + k * 0.58, 1.08, k % 2 ? 0.25 : -0.25); drum.castShadow = true; cg.add(drum);
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.07, 16), mats.steelLight); lid.position.set(-0.8 + k * 0.58, 1.505, k % 2 ? 0.25 : -0.25); cg.add(lid);
     }
     cg.position.set(44, 0.08, 51.6);
     g.add(cg); return cg;
@@ -471,7 +485,10 @@ export function buildPaint(ctx) {
         stage = local < MOVE_FRAC * 0.55 ? slotStage[slot] : slotStage[next];
         c.rootG.visible = x > 34.2;
       }
-      c.rootG.position.set(x, yOff, zLine);
+      c.rootG.position.set(x, 0, zLine);
+      c.lift.position.y = yOff;
+      const clen = CABLE_REST - yOff;
+      for (const cb of c.cables) { cb.scale.y = clen; cb.position.y = CABLE_TOP - clen / 2; }
       if (stage !== c.lastStage) {
         c.lastStage = stage;
         setCoat(c, stage);

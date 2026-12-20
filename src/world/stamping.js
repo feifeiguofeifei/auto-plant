@@ -179,6 +179,11 @@ export function buildStamping(ctx) {
     b.cylAt(0.36, 0.36, 0.28, 12, 'rubber', -422.2, 0.36, z + 1.4, Math.PI / 2, 0, 0);
     // strip from coil to P1
     b.boxAt(25.5, 0.055, 1.5, 'steelLight', -409.6, 3.24, z);
+    // blank exit roller table from shear (-401.4) into P1: rollers top 3.30, side guides, support legs
+    for (const sz of [-0.86, 0.86]) b.boxAt(14.2, 0.16, 0.14, 'steelBlue', -393.3, 3.02, z + sz);
+    for (let rx = -400.0; rx <= -386.8; rx += 0.6) b.cylAt(0.11, 0.11, 1.78, 10, 'chrome', rx, 3.19, z, Math.PI / 2, 0, 0);
+    for (const px of [-399.6, -393.3, -387.0]) for (const sz of [-0.86, 0.86]) b.boxAt(0.16, 3.05, 0.16, 'steelBlue', px, 1.55, z + sz);
+    for (const sz of [-0.84, 0.84]) b.boxAt(14.0, 0.10, 0.06, 'safetyYellow', -393.3, 3.36, z + sz, 0, 0, 0, true, false);
     // straightener / leveler
     b.boxAt(4.6, 2.4, 2.5, 'machineGrey', -414.2, 3.0, z);
     b.boxAt(4.7, 0.26, 2.6, 'stripeOrange', -414.2, 4.22, z);
@@ -381,11 +386,11 @@ export function buildStamping(ctx) {
     for (const sz of [-0.35, 0.35]) fb.boxAt(1.65, 0.1, 0.18, 'steelDark', 2.38, 0.74, sz);
     for (const sx of [-0.98, 0.98]) for (const sz of [-0.72, 0.72]) fb.cylAt(0.42, 0.42, 0.34, 14, 'rubber', sx, 0.42, sz, Math.PI / 2, 0, 0);
     fb.cylAt(0.1, 0.1, 0.24, 8, 'ledAmber', -0.55, 2.95, 0, 0, 0, 0, false, false);
-    // cargo: strapped stack of stamped panels on the forks
+    // cargo: strapped stack of 5 stamped panels resting directly on the forks (fork top 0.79)
     for (let k = 0; k < 5; k++) {
-      fb.add(new RoundedBoxGeometry(2.35, 0.085, 1.14, 2, 0.04), k === 0 ? 'machineGrey' : 'steelLight', 2.52, 1.02 + k * 0.12, 0);
+      fb.add(new RoundedBoxGeometry(2.35, 0.085, 1.14, 2, 0.04), k === 0 ? 'machineGrey' : 'steelLight', 2.42, 0.8325 + k * 0.085, 0);
     }
-    fb.boxAt(0.08, 0.72, 1.16, 'rackOrange', 2.72, 1.3, 0);
+    fb.boxAt(0.08, 0.50, 1.16, 'rackOrange', 2.62, 1.0, 0);
     fb.flush();
     return fg;
   }
@@ -536,8 +541,9 @@ export function buildStamping(ctx) {
     // moving blanks on coil feed line sliding into P1
     for (let i = 0; i < blankMeshes.length; i++) {
       const q = fpart(t * 0.42 + i * 0.5);
-      blankMeshes[i].position.set(-418 + q * 19.2, 3.32, -42);
-      blankMeshes[i].visible = q < 0.97;
+      // cut blanks travel from the shear (-399.8) on the exit roller table into P1; bottom rests on roller top 3.30
+      blankMeshes[i].position.set(-399.8 + q * 12.6, 3.313, -42);
+      blankMeshes[i].visible = q < 0.96;
     }
     // forklift: outbound -> turn -> inbound -> turn (foreground aisle)
     {

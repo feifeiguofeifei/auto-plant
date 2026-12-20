@@ -1820,11 +1820,76 @@ export function makeStampedPart(kind = 'door') {
 // simple skid geometry for line cars (exported for assembly/body)
 export function makeAssemblySkid() {
   const k = new Kit();
-  k.add('steelDark', rbox(5.25, 0.12, 2.2, 2, 0.03), 0, 0.10, 0);
-  k.add('stripeOrange', rbox(5.4, 0.09, 0.16, 2, 0.03), 0, 0.175, 1.06);
-  k.add('stripeOrange', rbox(5.4, 0.09, 0.16, 2, 0.03), 0, 0.175, -1.06);
-  for (const sx of [-1.78, 1.78]) for (const sz of [-0.55, 0.55]) k.add('steelBlue', rbox(0.18, 0.16, 0.18, 2, 0.03), sx, 0.22, sz);
+  // low sled runners resting exactly on the elevated conveyor slats (local y = 0 contact plane)
+  for (const sz of [-1, 1]) {
+    k.add('steelBlue', rbox(4.9, 0.10, 0.20, 1, 0.02), 0, 0.05, sz * 0.98);
+    k.add('steelDark', new THREE.BoxGeometry(4.75, 0.03, 0.10), 0, 0.015, sz * 0.98);
+    k.add('stripeOrange', rbox(5.0, 0.075, 0.10, 1, 0.02), 0, 0.15, sz * 1.06);
+  }
+  // low cross ties fore/aft of the battery envelope and fully open through the centre:
+  // the marriage AGV lifts the 100 kWh pack straight up through the skid between |x| = 1.18.
+  // Ties are only 0.07 high so the tyres (bottom local 0.128) stay clear when fitted at S6.
+  for (const x of [-2.35, -1.55, 1.55, 2.35]) k.add('steelDark', rbox(0.12, 0.07, 2.12, 1, 0.02), x, 0.035, 0);
+  // longitudinal sill support beams outboard of the pack's side mounting tabs (|z| ≤ 0.91)
+  for (const sz of [-1, 1]) {
+    k.add('steelBlue', rbox(2.9, 0.34, 0.10, 1, 0.02), 0, 0.29, sz * 0.985);
+    for (const x of [-0.92, 0.92]) {
+      k.add('steelLight', rbox(0.26, 0.026, 0.20, 1, 0.008), x, 0.466, sz * 0.955);
+      k.add('rubber', rbox(0.28, 0.032, 0.20, 1, 0.01), x, 0.498 - 0.016, sz * 0.955); // sill bottom (local 0.35 + car offset 0.148 = 0.498)
+      k.add('chrome', new THREE.CylinderGeometry(0.024, 0.024, 0.055, 10), x, 0.512, sz * 0.955); // locating pin into sill
+    }
+  }
+  // toggle clamps gripping the rocker/sill flange (jaw spans inner rocker 0.935 → outer skin 0.976), at x ±1.08 clear of the pack tabs
+  for (const sx of [-1.08, 1.08]) for (const sz of [-1, 1]) {
+    k.add('steelBlue', new THREE.BoxGeometry(0.09, 0.30, 0.09), sx, 0.32, sz * 0.90);
+    k.add('steelBlue', new THREE.BoxGeometry(0.09, 0.07, 0.22), sx, 0.36, sz * 0.95);
+    k.add('machineDark', rbox(0.14, 0.14, 0.10, 1, 0.02), sx, 0.36, sz * 1.02);
+    k.add('safetyYellow', new THREE.BoxGeometry(0.16, 0.155, 0.06), sx, 0.585, sz * 0.958);
+    k.add('stripeOrange', new THREE.BoxGeometry(0.035, 0.19, 0.035), sx + 0.09, 0.68, sz * 1.02, 0.3, 0, 0);
+  }
+  for (const x of [-2.56, 2.56]) { k.add('machineDark', rbox(0.26, 0.20, 0.42, 1, 0.04), x, 0.22, 0); k.add('ledAmber', new THREE.BoxGeometry(0.10, 0.08, 0.16), x + Math.sign(x) * 0.16, 0.28, 0); }
   return k.build({ name: 'skid' });
+}
+
+// Detailed body-shop carrying skid. Local y = 0 is its contact plane on the floor conveyor rails (world y = 0.75);
+// the BIW group is placed at vehicle origin y = BIW_SKID_CAR_Y above the same floor so floor-pan pads land on
+// the underbody underside (local underbody floor-pan bottom = 0.3375 → world 1.0375; skid pad top = 0.2875).
+export const BIW_SKID_BASE_Y = 0.75;
+export const BIW_SKID_CAR_Y = 0.70;
+export function makeBiwSkid() {
+  const k = new Kit();
+  const PAD_TOP = 0.2875;
+  for (const sz of [-1, 1]) {
+    k.add('steelBlue', rbox(4.9, 0.10, 0.20, 1, 0.02), 0, 0.05, sz * 0.82);
+    k.add('steelDark', new THREE.BoxGeometry(4.75, 0.03, 0.09), 0, 0.015, sz * 0.82); // wear pad on conveyor rail
+    k.add('stripeOrange', rbox(5.0, 0.07, 0.10, 1, 0.02), 0, 0.15, sz * 1.06);
+  }
+  for (const x of [-2.3, -1.2, 0, 1.2, 2.3]) k.add('steelDark', rbox(0.12, 0.09, 1.95, 1, 0.02), x, 0.125, 0);
+  for (const x of [-2.43, 2.43]) k.add('machineDark', rbox(0.10, 0.16, 2.16, 1, 0.02), x, 0.18, 0);
+  // 4 pedestal supports under the stamped floor pan (z ±0.62 inside floor half-width 0.79)
+  for (const x of [1.30, -0.85]) for (const sz of [-1, 1]) {
+    k.add('steelBlue', rbox(0.14, 0.17, 0.14, 1, 0.02), x, 0.19, sz * 0.62);
+    k.add('steelLight', rbox(0.10, 0.075, 0.10, 1, 0.012), x, 0.252, sz * 0.62);
+    k.add('rubber', rbox(0.30, 0.035, 0.24, 1, 0.012), x, PAD_TOP - 0.0175, sz * 0.62);
+  }
+  for (const sz of [-1, 1]) k.add('steelDark', new THREE.BoxGeometry(2.4, 0.07, 0.08), 0.22, 0.235, sz * 0.62);
+  // locating pins into front / rear longitudinal rails (rail undersides local 0.345 / 0.35 → skid local 0.295 / 0.30)
+  for (const sz of [-1, 1]) {
+    k.add('steelBlue', new THREE.BoxGeometry(0.08, 0.06, 0.26), 0.85, 0.262, sz * 0.50);
+    k.add('chrome', new THREE.CylinderGeometry(0.028, 0.028, 0.07, 10), 0.85, 0.262, sz * 0.44);
+    k.add('steelBlue', new THREE.BoxGeometry(0.08, 0.06, 0.24), -1.35, 0.262, sz * 0.52);
+    k.add('chrome', new THREE.CylinderGeometry(0.028, 0.028, 0.07, 10), -1.35, 0.266, sz * 0.46);
+  }
+  // toggle clamps on the inner rocker / side-ring sill (z 0.928–0.988 covers stage-1 inner rocker 0.935 and later outer skin 0.976)
+  for (const sx of [-0.95, 0.95]) for (const sz of [-1, 1]) {
+    k.add('steelBlue', new THREE.BoxGeometry(0.08, 0.25, 0.08), sx, 0.30, sz * 0.84);
+    k.add('steelBlue', new THREE.BoxGeometry(0.09, 0.07, 0.26), sx, 0.345, sz * 0.955);
+    k.add('machineDark', rbox(0.14, 0.14, 0.10, 1, 0.02), sx, 0.345, sz * 1.025);
+    k.add('safetyYellow', new THREE.BoxGeometry(0.16, 0.15, 0.06), sx, 0.37, sz * 0.958);
+    k.add('stripeOrange', new THREE.BoxGeometry(0.035, 0.18, 0.035), sx + 0.09, 0.46, sz * 1.04, 0.3, 0, 0);
+  }
+  for (const x of [-2.56, 2.56]) { k.add('machineDark', rbox(0.26, 0.20, 0.42, 1, 0.04), x, 0.22, 0); k.add('ledAmber', new THREE.BoxGeometry(0.10, 0.08, 0.16), x + Math.sign(x) * 0.16, 0.28, 0); }
+  return k.build({ name: 'biwSkid' });
 }
 
 export function partsMaterials() { return PM; }

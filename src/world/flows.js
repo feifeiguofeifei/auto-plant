@@ -6,7 +6,7 @@ import { makeSignPlane, FONT_CN } from '../core/helpers.js';
 import { motion } from '../core/motion.js';
 import { frac, smoothstep, lerp } from '../core/rng.js';
 import { CAR_COLORS } from '../data/plant.js';
-import { initParts, createBiwCar, createAssemblyCar, makeStampedPart as makeAutoStamped } from './parts.js';
+import { initParts, createBiwCar, createAssemblyCar, makeStampedPart as makeAutoStamped, makeBiwSkid } from './parts.js';
 
 // =============================================================================
 // LIVE INTER-SHOP FLOWS — real parts / bodies / finished cars moving through
@@ -150,27 +150,37 @@ export function buildFlows(ctx) {
   {
     const B = bridge({ start: [-268, 14], end: [-220, 14], width: 4.9, floorY: 7.25, roofY: 10.55, accent: 'stripeOrange', ribStep: 2.8, supportS: [17.5, 29.5], label: '冲压件空中输送廊  STAMPED PARTS → BODY', sub: 'SIDE FRAME / DOOR / HOOD  ·  JIT  16 pcs/min  ·  WIP 1,240' });
     const { bg, len, roofY } = B;
-    // sling conveyor rail + hangers inside local bridge
+    // sling conveyor rail + trolleys + clamps holding the real stamped panels
     const bb = new StaticBatch(bg, mats);
-    for (const sz of [-0.55, 0.55]) bb.boxAt(len - 2.2, 0.2, 0.2, 'steelBlue', len / 2, roofY - 0.55, sz);
+    for (const sz of [-0.55, 0.55]) bb.boxAt(len - 2.2, 0.2, 0.2, 'steelBlue', len / 2, roofY - 0.55, sz); // rails: 10.0 (bottom 9.90)
     bb.boxAt(len - 2.2, 0.08, 0.1, 'stripeOrange', len / 2, roofY - 0.45, 0);
     bb.flush();
     const N = 9, loopLen = len - 3.4, s0 = 1.7, speed = 3.4;
+    const TOP_BLOCK_Y = roofY - 0.65 - 0.12; // trolley block rides the rail underside at 9.78 (spans 9.66..9.90)
+    const BAR_Y = 9.34;                      // sling spreader bar
     const parts = [];
+    // each kind hangs centred below the bar with its top edge pinched by the two clamp jaws (jaw bottom 9.13, part top ≈ 9.24–9.28)
+    const partDefs = [
+      { make: () => makeAutoStamped('side'), off: [0.52, -0.99, -0.82], scale: 0.80, wrapY: 8.760 },
+      { make: () => makeAutoStamped('door'), off: [-0.48, -0.905, -0.745], scale: 0.80, wrapY: 8.804 },
+      { make: () => makeAutoStamped('hood'), off: [-1.655, -0.955, 0], scale: 0.80, wrapY: 8.584, rotateX: Math.PI / 2 },
+    ];
+    const wrapTemplates = partDefs.map((d) => {
+      const inner = new THREE.Group();
+      const p = d.make(); p.position.set(d.off[0], d.off[1], d.off[2]); inner.add(p);
+      if (d.rotateX) inner.rotation.x = d.rotateX;
+      const wrap = new THREE.Group(); wrap.add(inner); wrap.scale.setScalar(d.scale); wrap.position.set(0, d.wrapY, 0);
+      return wrap;
+    });
     for (let i = 0; i < N; i++) {
       const grp = new THREE.Group(); grp.userData.lodDynamic = true;
       const hg = new StaticBatch(grp, mats);
-      const top = roofY - 0.78, hy = 8.78;
-      hg.boxAt(0.5, 0.24, 0.5, 'machineDark', 0, top, 0);
-      for (const dx of [-1.3, 1.3]) hg.boxAt(0.07, top - hy - 0.5, 0.07, 'steelDark', dx, (top + hy + 0.5) / 2, 0);
-      hg.boxAt(2.9, 0.12, 0.14, 'safetyYellow', 0, hy + 0.56, 0);
+      hg.boxAt(0.62, 0.24, 0.56, 'machineDark', 0, TOP_BLOCK_Y, 0);            // trolley block under rail
+      for (const dx of [-1.30, 1.30]) hg.boxAt(0.07, 0.36, 0.07, 'steelDark', dx, 9.56, 0); // hanger rods from block to bar (9.34..9.78)
+      hg.boxAt(2.90, 0.12, 0.14, 'safetyYellow', 0, BAR_Y, 0);                 // sling bar
+      for (const dx of [-0.55, 0.55]) hg.boxAt(0.24, 0.16, 0.20, 'machineDark', dx, BAR_Y - 0.13, 0); // clamp jaws on the panel top edge
       hg.flush();
-      const kind = i % 3;
-      const wrap = new THREE.Group();
-      if (kind === 0) { const pg = makeAutoStamped('side'); pg.position.set(0.52, -1.0, -0.82); wrap.add(pg); }
-      else if (kind === 1) { const dg = makeAutoStamped('door'); dg.position.set(-0.53, -1.0, -0.95); wrap.add(dg); }
-      else { const hg2 = makeAutoStamped('hood'); hg2.position.set(-1.67, -0.94, 0); wrap.add(hg2); }
-      wrap.scale.setScalar(0.80); wrap.position.set(0, hy + 0.55, 0); grp.add(wrap);
+      const part = wrapTemplates[i % 3].clone(true); grp.add(part);
       bg.add(grp); parts.push({ grp, s: 0 });
     }
     function update(t) {
@@ -178,11 +188,7 @@ export function buildFlows(ctx) {
         const s = s0 + ((t * speed + i * (loopLen / N)) % loopLen);
         parts[i].s = s;
         parts[i].grp.position.set(s, 0, 0);
-        const edge = Math.min(smoothstep(1.8, 3.1, s), 1 - smoothstep(len - 3.1, len - 1.8, s));
-        parts[i].grp.visible = edge > 0.02;
-        parts[i].grp.scale.setScalar(0.72 + 0.28 * edge);
-        // gentle swing of the hanging part
-        parts[i].grp.rotation.x = Math.sin(t * 1.7 + i * 1.3) * 0.045;
+        parts[i].grp.visible = s > 0.8 && s < len - 0.8; // enters/exits behind the dark airlock caps
       }
     }
     update(0); ctx.updatables.push(update);
@@ -203,11 +209,10 @@ export function buildFlows(ctx) {
     const colors = [0, 0, 0];
     for (let i = 0; i < N; i++) {
       const grp = new THREE.Group(); grp.userData.lodDynamic = true;
-      const skid = new THREE.Mesh(new THREE.BoxGeometry(5.25, 0.22, 2.25), mats.steelBlue); skid.position.y = 0.72; skid.castShadow = true; grp.add(skid);
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(5.45, 0.12, 0.18), mats.safetyYellow); rail.position.set(0, 0.85, 1.08); grp.add(rail);
-      const rail2 = rail.clone(); rail2.position.z = -1.08; grp.add(rail2);
+      // real body-shop skid: runners rest on the yellow conveyor rails (top 0.505), floor-pan pads land on the underbody underside
+      const skid = makeBiwSkid(); skid.position.y = 0.505; grp.add(skid);
       const bc = createBiwCar({ paint: null, glass: false, cast: true }); bc.setStage(5);
-      bc.group.position.set(0, 0.64, 0); grp.add(bc.group);
+      bc.group.position.set(0, 0.455, 0); grp.add(bc.group); // 0.505 + BIW_SKID_CAR_Y(0.70) - BIW_SKID_BASE_Y(0.75)
       bg.add(grp); movers.push({ grp, s: 0 });
     }
     function update(t) {
@@ -238,13 +243,20 @@ export function buildFlows(ctx) {
     for (let i = 0; i < N; i++) {
       const grp = new THREE.Group(); grp.userData.lodDynamic = true;
       const hg = new StaticBatch(grp, mats);
-      const top = roofY - 0.86, bodyTopY = 2.18 + 1.58;
-      hg.boxAt(0.7, 0.3, 0.7, 'machineDark', 0, top, 0);
-      hg.boxAt(0.24, 0.24, 2.5, 'safetyYellow', 0, 4.62, 0);
-      for (const dx of [-1.35, 1.35]) for (const dz of [-0.98, 0.98]) hg.boxAt(0.08, 4.55 - bodyTopY + 0.25, 0.08, 'steelDark', dx, (4.62 + bodyTopY) / 2, dz);
-      hg.boxAt(3.1, 0.14, 0.16, 'steelDark', 0, bodyTopY + 0.16, -1.0);
-      hg.boxAt(3.1, 0.14, 0.16, 'steelDark', 0, bodyTopY + 0.16, 1.0);
-      hg.boxAt(0.3, 0.6, 0.3, 'safetyYellow', 0, bodyTopY + 0.5, 0);
+      // rail-riding trolley (bridge rails at y 5.13..5.37, z ±0.6)
+      hg.boxAt(0.58, 0.10, 1.46, 'steelBlue', 0, 5.43, 0);       // carriage plate across both rails
+      for (const cx of [-0.20, 0.20]) for (const cz of [-0.6, 0.6]) hg.boxAt(0.15, 0.10, 0.18, 'machineDark', cx, 5.39, cz); // wheel blocks on rail head
+      hg.boxAt(0.28, 0.52, 0.22, 'steelBlue', 0, 5.16, 0);       // drop arm between rails
+      hg.boxAt(0.52, 0.26, 0.42, 'machineDark', 0, 4.82, 0);     // hoist housing
+      for (const cx of [-0.42, 0.42]) hg.boxAt(0.08, 0.62, 0.08, 'steelDark', cx, 4.38, 0); // hoist rods (4.07..4.69)
+      // rectangular spreader frame above the body roof (body top 3.81)
+      for (const sx of [-1.35, 1.35]) hg.boxAt(0.16, 0.14, 2.10, 'safetyYellow', sx, 4.05, 0);
+      for (const sz of [-0.97, 0.97]) hg.boxAt(2.84, 0.14, 0.12, 'safetyYellow', 0, 4.05, sz);
+      // four drop rods outside the outer skin + clamp heads pinching the real rocker/sill flange (world y 2.53..2.68)
+      for (const sx of [-1.35, 1.35]) for (const sz of [-1, 1]) {
+        hg.boxAt(0.08, 1.34, 0.08, 'steelDark', sx, 3.33, sz * 1.02);
+        hg.boxAt(0.30, 0.18, 0.24, 'machineDark', sx, 2.60, sz * 0.955);
+      }
       hg.flush();
       const pc = createBiwCar({ paint: colors[i % colors.length], glass: false, cast: true }); pc.setStage(5);
       pc.group.position.set(0, 2.18, 0); grp.add(pc.group);
@@ -256,7 +268,6 @@ export function buildFlows(ctx) {
         movers[i].s = s;
         movers[i].grp.position.set(s, 0, 0);
         movers[i].grp.visible = s > visFrom && s < visTo;
-        movers[i].grp.rotation.z = Math.sin(t * 1.5 + i * 2.1) * 0.012;
       }
     }
     update(0); ctx.updatables.push(update);
@@ -268,7 +279,7 @@ export function buildFlows(ctx) {
     const B = bridge({ start: [452, 18.4], end: [496, 18.4], width: 4.8, floorY: 0.1, roofY: 4.98, accent: 'safetyYellow', ribStep: 2.2, supportS: [22.3, 34.3], label: '整车下线输送廊  EOL → QUALITY CENTER', sub: 'ROLL-OUT TUNNEL  ·  12 类 / 86 项检测  ·  ZERO-DEFECT OUT', labelColor: '#ffe9a8' });
     const { bg, len, roofY } = B;
     const bb = new StaticBatch(bg, mats);
-    bb.boxAt(len - 1.6, 0.08, 3.3, 'machineDark', len / 2, 0.14, 0);
+    bb.boxAt(len - 1.6, 0.08, 3.3, 'machineDark', len / 2, 0.12, 0); // belt top 0.16 = car tyre contact (grp 0.14 + car 0.02)
     for (const sz of [-1.68, 1.68]) bb.boxAt(len - 1.6, 0.24, 0.22, 'steelBlue', len / 2, 0.2, sz);
     for (let k = 0; k < 9; k++) bb.boxAt(0.1, 0.04, 3.0, 'lampCool', 6 + k * 4.2, roofY - 0.16, 0, 0, 0, 0, false, false);
     bb.flush();

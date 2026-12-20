@@ -56,7 +56,7 @@ export function buildQuality(ctx) {
   // ---------------- RAIN TEST BOOTH (x center 501)
   {
     const bx = 501, L = 13.4, z0 = 13.6, z1 = 26.4, H = 5.5, cz = 20;
-    b.boxAt(L + 0.6, 0.3, 13.2, 'concreteLight', bx, 0.17, cz);
+    b.boxAt(L + 0.6, 0.07, 13.2, 'concreteLight', bx, 0.06, cz); // booth floor flush with the EOL conveyor (top 0.095)
     // tiled blue/grey back wall (north)
     b.boxAt(L, H, 0.34, 'white', bx, 2.9, z0);
     b.boxAt(L, 1.6, 0.06, 'stripeCyan', bx, 1.0, z0 + 0.19, 0, 0, 0, true, false);
@@ -92,9 +92,9 @@ export function buildQuality(ctx) {
       for (const gx of [-4.2, -1.4, 1.4, 4.2]) b.cylAt(0.1, 0.14, 0.28, 8, 'stripeCyan', bx + gx, 4.84, gz, 0, 0, 0, false, false);
     }
     // floor drain grate
-    for (let k = 0; k < 12; k++) bns.boxAt(9.6, 0.025, 0.1, 'steelDark', bx, 0.075, cz - 2.2 + k * 0.4, 0, 0, 0, false, false);
+    for (let k = 0; k < 12; k++) bns.boxAt(9.6, 0.008, 0.1, 'steelDark', bx, 0.0995, cz - 2.2 + k * 0.4, 0, 0, 0, false, false);
     const gm = mats.water.clone(); gm.opacity = 0.45; gm.color.set(0x5eb4d6);
-    const puddle = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 7.2), gm); puddle.rotation.x = -Math.PI / 2; puddle.position.set(bx, 0.085, cz); g.add(puddle);
+    const puddle = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 7.2), gm); puddle.rotation.x = -Math.PI / 2; puddle.position.set(bx, 0.098, cz); g.add(puddle);
     // sign on north wall facing south
     const lbl = makeSignPlane({ w: 9.2, h: 2.0, lines: [
       { text: '淋雨密封测试房  WATER LEAK TEST', size: 0.34, color: '#14212c', weight: 800, align: 'center', font: FONT_CN, gap: 0.05 },
@@ -108,12 +108,11 @@ export function buildQuality(ctx) {
   // ---------------- DYNO CELL (x center 525)
   {
     const bx = 525, cz = 20;
-    b.boxAt(14, 0.22, 9, 'machineDark', bx, 0.17, cz);
-    b.boxAt(13.4, 0.08, 8.0, 'steelDark', bx, 0.3, cz);
-    // rollers (4 per axle, front & rear axles of car at x ± 1.47)
+    b.boxAt(14, 0.10, 9, 'machineDark', bx, 0.0, cz);      // dyno pit base -0.05..0.05
+    b.boxAt(13.4, 0.04, 8.0, 'steelDark', bx, 0.07, cz);   // flush deck top 0.09
+    // recessed rollers (4 per axle); roller top 0.11 so the loaded tyre (bottom 0.10) sits on the roller surface
     for (const dx of [-2.2, -0.76, 0.76, 2.2]) {
-      // chrome roller surface is instantiated as a spinning mesh below
-      for (const sz of [-1.5, 1.5]) b.cylAt(0.36, 0.36, 0.24, 18, 'machineBlue', bx + dx, 0.42, cz + sz, Math.PI / 2, 0, 0);
+      for (const sz of [-1.5, 1.5]) b.cylAt(0.22, 0.22, 0.24, 18, 'machineBlue', bx + dx, -0.11, cz + sz, Math.PI / 2, 0, 0);
     }
     // cooling fan housing in front of car (west side)
     b.cylAt(1.25, 1.25, 0.7, 22, 'machineGrey', bx - 5.6, 1.55, cz, 0, 0, Math.PI / 2);
@@ -222,7 +221,7 @@ export function buildQuality(ctx) {
   for (let i = 0; i < NS; i++) {
     const cg = new THREE.Group();
     const ac = createAssemblyCar({ colorHex: colorsHex[i % colorsHex.length], wheelStyle: i % 3, exteriorOnly: true, cast: false }); ac.setStage(7);
-    const car = ac.group; car.position.y = 0.145; cg.add(car); g.add(cg);
+    const car = ac.group; car.position.y = 0.12; cg.add(car); g.add(cg); // tyres touch the 0.10 conveyor deck
     eolCars.push({ cg, car, phase: i / NS });
   }
 
@@ -252,14 +251,14 @@ export function buildQuality(ctx) {
   // ---------------------------------------------------------------- LIVE PRODUCTION: spinning dyno rollers, tunnel scanners, walking QC engineers
   const dynoRollers = [];
   {
-    const rg = new THREE.CylinderGeometry(0.318, 0.318, 3.28, 20); rg.rotateX(Math.PI / 2);
-    const stripeG = new THREE.BoxGeometry(0.16, 0.055, 0.5);
+    const rg = new THREE.CylinderGeometry(0.22, 0.22, 3.28, 20); rg.rotateX(Math.PI / 2);
+    const stripeG = new THREE.BoxGeometry(0.11, 0.04, 0.5);
     for (const dx of [-2.2, -0.76, 0.76, 2.2]) {
-      const m = new THREE.Mesh(rg, mats.chrome); m.position.set(525 + dx, 0.42, 20); g.add(m);
+      const m = new THREE.Mesh(rg, mats.chrome); m.position.set(525 + dx, -0.11, 20); g.add(m);
       for (let k = 0; k < 4; k++) {
         const a = (k / 4) * Math.PI * 2;
         const st = new THREE.Mesh(stripeG, mats.machineBlue);
-        st.position.set(Math.cos(a) * 0.315, Math.sin(a) * 0.315, k % 2 ? 1.35 : -1.35);
+        st.position.set(Math.cos(a) * 0.219, Math.sin(a) * 0.219, k % 2 ? 1.35 : -1.35);
         st.rotation.z = a + Math.PI / 2; m.add(st);
       }
       dynoRollers.push({ m, k: 1 + Math.abs(dx) * 0.12, phase: dx });
@@ -430,7 +429,7 @@ function buildProvingGround(ctx, g) {
   {
     const wm = new THREE.MeshStandardMaterial({ color: 0x1f4f68, roughness: 0.08, metalness: 0.35, envMapIntensity: 1.4 });
     const strip = new THREE.Mesh(new THREE.PlaneGeometry(42, 6.6), wm);
-    strip.rotation.x = -Math.PI / 2; strip.rotation.z = -0.04; strip.position.set(500, 0.112, 190.2); trackG.add(strip);
+    strip.rotation.x = -Math.PI / 2; strip.rotation.z = -0.04; strip.position.set(500, 0.097, 190.2); trackG.add(strip);
     for (const dz of [-2.6, 2.6]) bnsStrip(trackG, mats, 42, 0.12, dz, 500, 0.2, 190.2, -0.04);
   }
   // cobblestone / rough road section on bottom straight of handling loop (around x=545..585, z~288)
@@ -440,7 +439,7 @@ function buildProvingGround(ctx, g) {
     for (let r = 0; r < 6; r++) for (let c = 0; c < 22; c++) {
       const isBump = (r + c) % 2 === 0;
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.06 + (isBump ? 0.05 : 0), 0.84), isBump ? mats.concreteDark : mats.concrete);
-      box.position.set(555.5 + c * 1.02, 0.14, 284.5 + r * 1.05); box.receiveShadow = true; trackG.add(box);
+      box.position.set(555.5 + c * 1.02, 0.065, 284.5 + r * 1.05); box.receiveShadow = true; trackG.add(box);
     }
   }
   // cones around skid pad & slalom line
@@ -564,19 +563,25 @@ function buildProvingGround(ctx, g) {
   const skidCar = createCar({ variant: 'full', color: 0xff6426, cast: false }); skidCar.userData.keepInOverviewLod = true; trackG.add(skidCar);
 
   const tmp = new THREE.Vector3();
-  function placeOnCurve(curve, obj, p, y = 0.145) {
+  function placeOnCurve(curve, obj, p, y = 0.09) {
     const pt = curve.getPointAt(p, tmp), tan = curve.getTangentAt(p);
     obj.position.set(pt.x, y, pt.z);
     obj.rotation.y = Math.atan2(-tan.z, tan.x);
   }
   function update(t) {
-    for (const c of outerCars) placeOnCurve(oval, c.car, frac(t / c.lap + c.phase), 0.145);
-    for (const c of innerCars) placeOnCurve(inner, c.car, frac(t / c.lap + c.phase), 0.15);
+    // tyres ride on the real ribbon surfaces: oval 0.088, handling course 0.095, skid pad 0.10
+    for (const c of outerCars) placeOnCurve(oval, c.car, frac(t / c.lap + c.phase), 0.090);
+    for (const c of innerCars) {
+      const pp = frac(t / c.lap + c.phase);
+      placeOnCurve(inner, c.car, pp, 0.098);
+      const pt = inner.getPointAt(pp, tmp);
+      if (pt.x > 553 && pt.x < 580 && pt.z > 283.8 && pt.z < 290.6) c.car.position.y = 0.120 + 0.008 * Math.abs(Math.sin(t * 26 + c.phase * 10)); // rides over the cobblestone bumps (top 0.12)
+    }
     // skid pad circling (radius 8.2 at 552,242)
     const a = t * 0.48;
     const r = 8.2;
     const x = 552 + Math.cos(a) * r, z = 242 + Math.sin(a) * r;
-    skidCar.position.set(x, 0.15, z);
+    skidCar.position.set(x, 0.103, z);
     skidCar.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a));
   }
   update(0);

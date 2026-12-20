@@ -10,7 +10,7 @@ import { smoothstep, frac, lerp } from '../core/rng.js';
 import { motion } from '../core/motion.js';
 import {
   initParts, createAssemblyCar, makeAssemblySkid, makeBatteryPack, makeWheelAssembly,
-  makeCockpitModule, makeCarryGlass, makeSeat, partsMaterials,
+  makeCockpitModule, makeCarryGlass, makeSeat, makeRearBench, makeFrontBumper, partsMaterials,
 } from './parts.js';
 
 // =============================================================================
@@ -54,8 +54,11 @@ export function buildAssembly(ctx) {
 
   const zLine = 18, slotX = [244, 272, 302, 334, 366, 400, 430, 450], NS = slotX.length;
   const MOVE_FRAC = 0.24, T_CYCLE = 60, EXIT_X = 466;
-  const CAR_BASE_Y = 0.80, CAR_Y = CAR_BASE_Y + 0.148;   // car origin (ground plane) above shop floor
+  const CAR_BASE_Y = 0.78, CAR_Y = CAR_BASE_Y + 0.148;   // skid sled rests on conveyor slats at 0.78; car origin = 0.928 above floor
   const STAGE_T = 0.52;                                  // parts become visible when robot has presented them
+  // per-station release point (slot index = physical station - 1): robots retract before the installed part is revealed
+  // S1 trim 0.32 · S2 cockpit 0.64 · S3 chassis 0.52 · S4 battery 0.52 · S5 glass 0.66 · S6 wheels 0.72 · S7 final 0.52 · exit 0.30
+  const STAGE_RELEASE = [0.30, 0.32, 0.64, 0.52, 0.66, 0.72, 0.52, 0.30];
 
   // green pedestrian walkway + safety lines
   const greenMat = new THREE.MeshStandardMaterial({ color: 0x2f8064, roughness: 0.78, transparent: true, opacity: 0.74 });
@@ -195,9 +198,10 @@ export function buildAssembly(ctx) {
     cockpitRobot.userData.j.j6.add(wrap);
     // cockpit rack cart at pick location (extra module for display)
     const k = new StaticBatch(g, mats);
-    k.boxAt(1.9, 0.14, 1.5, 'steelBlue', 302.55, 0.52, 12.5);
-    for (const dx of [-0.8, 0.8]) for (const dz of [-0.6, 0.6]) { k.cylAt(0.12, 0.12, 0.1, 10, 'rubber', 302.55 + dx, 0.14, 12.5 + dz, 0, 0, Math.PI / 2); k.boxAt(0.1, 0.4, 0.1, 'steelBlue', 302.55 + dx, 0.32, 12.5 + dz); }
-    k.boxAt(1.9, 0.06, 0.08, 'safetyYellow', 302.55, 0.84, 12.5 + 0.72); k.boxAt(1.9, 0.06, 0.08, 'safetyYellow', 302.55, 0.84, 12.5 - 0.72);
+    k.boxAt(1.9, 0.14, 1.5, 'steelBlue', 302.55, 0.80, 12.5); // cart deck top 0.87 = spare cockpit module bottom
+    for (const dx of [-0.8, 0.8]) for (const dz of [-0.6, 0.6]) { k.cylAt(0.12, 0.12, 0.1, 10, 'rubber', 302.55 + dx, 0.14, 12.5 + dz, 0, 0, Math.PI / 2); k.boxAt(0.1, 0.70, 0.1, 'steelBlue', 302.55 + dx, 0.47, 12.5 + dz); }
+    for (const dx of [-0.85, 0.85]) k.boxAt(0.12, 0.12, 1.5, 'stripeOrange', 302.55 + dx, 0.96, 12.5);
+    k.boxAt(1.9, 0.06, 0.08, 'safetyYellow', 302.55, 0.96, 12.5 + 0.72); k.boxAt(1.9, 0.06, 0.08, 'safetyYellow', 302.55, 0.96, 12.5 - 0.72);
     k.flush();
     const spare = makeCockpitModule(); spare.position.set(302.55, 1.22, 12.5); g.add(spare);
   }
@@ -219,8 +223,11 @@ export function buildAssembly(ctx) {
     for (const dx of [-0.6, 0.6]) for (const dz of [-0.4, 0.4]) { k.cylAt(0.11, 0.11, 0.1, 10, 'rubber', 404.2 + dx, 0.14, 13.7 + dz, 0, 0, Math.PI / 2); k.boxAt(0.09, 0.42, 0.09, 'steelBlue', 404.2 + dx, 0.34, 13.7 + dz); }
     k.flush();
     for (let i = 0; i < 3; i++) {
-      const p1 = makeCarryGlass('windshield'); p1.position.set(396.6, 0.70 + i * 0.075, 23.0 - i * 0.06); p1.rotation.x = -0.30; g.add(p1);
-      const p2 = makeCarryGlass('rear'); p2.position.set(404.2, 0.68 + i * 0.07, 13.72 + i * 0.05); p2.rotation.x = 0.22; p2.rotation.y = Math.PI; g.add(p2);
+      // makeCarryGlass is authored in gripper-tool coords (glass sits at local y≈0.49); centre it so the stack physically leans on the rack deck (top 0.62)
+      const w1 = new THREE.Group(); const p1 = makeCarryGlass('windshield'); p1.position.y = -0.49; w1.add(p1);
+      w1.rotation.x = -0.30; w1.position.set(396.6, 0.806 + i * 0.06, 23.0 - i * 0.06); g.add(w1);
+      const w2 = new THREE.Group(); const p2 = makeCarryGlass('rear'); p2.position.y = -0.49; w2.add(p2);
+      w2.rotation.x = 0.22; w2.rotation.y = Math.PI; w2.position.set(404.2, 0.768 + i * 0.06, 13.72 + i * 0.05); g.add(w2);
     }
   }
 
@@ -242,18 +249,57 @@ export function buildAssembly(ctx) {
     for (const dx of [-0.85, 0.85]) k.boxAt(0.08, 0.9, 1.0, 'safetyYellow', cx + dx, 1.08, cz);
     k.flush();
     for (let i = 0; i < 2; i++) {
-      const w = wheelProto.clone(true); w.position.set(cx, 0.99, cz + (i === 0 ? -0.16 : 0.16) * (rot ? -1 : 1)); w.rotation.y = rot; w.scale.setScalar(0.94); g.add(w);
+      const w = wheelProto.clone(true); w.position.set(cx, 0.966, cz + (i === 0 ? -0.16 : 0.16) * (rot ? -1 : 1)); w.rotation.y = rot; w.scale.setScalar(0.94); g.add(w);
     }
   }
 
-  // ---- S4 battery marriage AGV + real battery pack on scissor lift
+  // ---- S4 battery marriage AGV + real battery pack on scissor lift, reloaded by an overhead drop-loading gantry
   const mAgv = createAGV({ payload: 'empty', accent: 0xff6426, led: 'ledAmber' });
-  mAgv.scale.set(1.14, 1.0, 1.22); mAgv.rotation.y = Math.PI / 2; g.add(mAgv);
+  mAgv.scale.set(1.16, 1.0, 1.55); mAgv.rotation.y = Math.PI / 2; g.add(mAgv); // after 90° yaw the local Z axis is world X: deck 2.40 m wide × 3.6 m long carries the cross-wise 2.36 m pack
   const mPack = makeBatteryPack({ cover: true }); g.add(mPack);
-  const mPlate = new THREE.Mesh(new RoundedBoxGeometry(2.55, 0.07, 1.78, 2, 0.03), mats.safetyYellow); g.add(mPlate);
+  // lift platform: pack bottom (-0.025 from its origin) sits on the plate top; plate rides a scissor lift + 4 guide rods on the AGV deck
+  const mPlate = new THREE.Mesh(new RoundedBoxGeometry(2.55, 0.06, 1.80, 1, 0.025), mats.safetyYellow); g.add(mPlate);
+  const M_DECK_TOP = 0.7025;
+  const mDeckPlate = new THREE.Mesh(new RoundedBoxGeometry(2.38, 0.025, 3.30, 1, 0.012), mats.machineDark); mDeckPlate.position.y = 0.69; g.add(mDeckPlate);
+  const mScissorArms = [];
+  for (const sz of [-0.52, 0.52]) for (const dir of [1, -1]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1, 0.075, 0.055), mats.machineDark); g.add(arm);
+    mScissorArms.push({ arm, sz, dir });
+  }
+  const mScissorPin = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 1.22, 10), mats.chrome); mScissorPin.rotation.x = Math.PI / 2; g.add(mScissorPin);
+  const mRams = [];
+  for (const dx of [-1.0, 1.0]) for (const dz of [-0.72, 0.72]) {
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.066, 0.055, 10), mats.machineDark); g.add(collar);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1, 10), mats.chrome); g.add(rod);
+    mRams.push({ dx, dz, collar, rod });
+  }
   // low guide rails on floor for the marriage AGV spur
-  for (const sx of [-1.45, 1.45]) { bns.boxAt(0.12, 0.024, 6.4, 'stripeCyan', 366 + sx, 0.073, 21.2, 0, 0, 0, false, false); }
+  for (const sx of [-1.45, 1.45]) { bns.boxAt(0.12, 0.024, 7.2, 'stripeCyan', 366 + sx, 0.073, 21.45, 0, 0, 0, false, false); }
   addFloorLabel(g, 'BATTERY MARRIAGE  ·  电池合装 AGV 通道', 372.6, 24.4, 18, 1.7, '#1e2b36', 0.8, 0, 700);
+
+  // overhead drop-loading gantry at the AGV reload station (x=366, z=24.9): lowers the next pack onto the scissor platform
+  for (const sx of [-1.7, 1.7]) for (const sz of [-1.2, 1.2]) {
+    b.boxAt(0.26, 4.30, 0.26, 'stripeOrange', 366 + sx, 2.23, 24.9 + sz);
+    b.boxAt(0.56, 0.24, 0.56, 'concreteDark', 366 + sx, 0.20, 24.9 + sz);
+  }
+  for (const sz of [-1.2, 1.2]) b.boxAt(3.66, 0.28, 0.26, 'stripeOrange', 366, 4.50, 24.9 + sz);
+  for (const sx of [-1.7, 1.7]) b.boxAt(0.26, 0.28, 2.66, 'stripeOrange', 366 + sx, 4.50, 24.9);
+  b.boxAt(3.3, 0.18, 0.24, 'steelBlue', 366, 4.33, 24.9);
+  const mLoadHead = new THREE.Group(); g.add(mLoadHead);
+  {
+    const lh = new StaticBatch(mLoadHead, mats);
+    lh.boxAt(2.50, 0.10, 1.64, 'machineGrey', 0, 0, 0);
+    lh.boxAt(2.62, 0.06, 0.18, 'safetyYellow', 0, 0.08, 0.74, 0, 0, 0, true, false);
+    lh.boxAt(2.62, 0.06, 0.18, 'safetyYellow', 0, 0.08, -0.74, 0, 0, 0, true, false);
+    for (const cx of [-1.02, 1.02]) for (const cz of [-0.62, 0.62]) {
+      lh.boxAt(0.22, 0.16, 0.30, 'machineDark', cx, -0.11, cz);
+      lh.boxAt(0.10, 0.10, 0.10, 'chrome', cx, -0.21, cz);
+    }
+    lh.boxAt(0.34, 0.18, 0.34, 'steelBlue', 0, 0.14, 0);
+    lh.flush();
+  }
+  const mLoadRod = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 10), mats.steelDark); g.add(mLoadRod);
+  const mLoadHook = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.42), mats.machineDark); g.add(mLoadHook);
 
   // ---------------------------------------------------------------- AGV FLEET (8 on guided loop)
   const loopPts = [
@@ -306,31 +352,42 @@ export function buildAssembly(ctx) {
   for (let x = 262; x <= 450; x += 37.5) b.boxAt(3.6, 0.08, 0.22, 'lampCool', x, 5.85, 10.8, 0, 0, 0, false, false);
   const emsCarriers = [];
   {
+    // EMS carriers: rail trolley → drop link → rectangular carrier cage with a bottom support frame.
+    // All payloads are real parts resting on the cage slats (y = 4.24), not floating under the rail.
+    const DECK_Y = 4.24;
     for (let i = 0; i < 5; i++) {
-      const cg = new THREE.Group();
+      const cg = new THREE.Group(); cg.userData.lodDynamic = true;
       const hang = new StaticBatch(cg, mats);
+      // trolley block riding the rail underside (rail bottom 5.98) + drop link
       hang.boxAt(0.56, 0.22, 0.54, 'machineDark', 0, 5.88, 0);
-      for (const dx of [-0.3, 0.3]) hang.boxAt(0.06, 0.55, 0.06, 'steelDark', dx, 5.53, 0);
-      hang.boxAt(0.85, 0.09, 0.12, 'safetyYellow', 0, 5.26, 0);
+      hang.boxAt(0.20, 0.50, 0.20, 'steelBlue', 0, 5.54, 0);
+      // top frame at 5.26
+      for (const sz of [-0.9, 0.9]) hang.boxAt(2.30, 0.10, 0.10, 'steelBlue', 0, 5.26, sz);
+      for (const sx of [-1.10, 1.10]) hang.boxAt(0.10, 0.10, 1.86, 'steelBlue', sx, 5.26, 0);
+      // four drop rods
+      for (const sx of [-1.10, 1.10]) for (const sz of [-0.9, 0.9]) hang.boxAt(0.07, 0.97, 0.07, 'steelDark', sx, 4.725, sz);
+      // bottom support frame (top = DECK_Y) + two slats under the payload
+      for (const sz of [-0.9, 0.9]) hang.boxAt(2.30, 0.08, 0.10, 'safetyYellow', 0, DECK_Y - 0.04, sz);
+      for (const sx of [-1.10, 1.10]) hang.boxAt(0.10, 0.08, 1.86, 'safetyYellow', sx, DECK_Y - 0.04, 0);
+      for (const sz of [-0.45, 0.45]) hang.boxAt(2.20, 0.08, 0.12, 'machineDark', 0, DECK_Y - 0.04, sz);
       hang.flush();
-      // real payloads: front seats (0,1), cockpit module (2), rear seat bench (3), front bumper skin (4)
+      // real payloads: front seat ×2, cockpit module, rear seat bench, front bumper skin
       if (i === 0 || i === 1) {
-        const st = makeSeat(); st.scale.setScalar(0.95); st.rotation.y = 0.5; st.position.set(0, 4.28, 0); cg.add(st);
+        const w = new THREE.Group();
+        const st = makeSeat(); st.scale.setScalar(0.95); st.rotation.y = 0.5; w.add(st);
+        w.position.set(0, DECK_Y, 0); cg.add(w);
       } else if (i === 2) {
-        const cm = makeCockpitModule(); cm.scale.setScalar(0.80); cm.position.set(0, 4.92, 0); cg.add(cm);
-      }
-      if (i === 3 || i === 4) {
-        // upholstered seat cushion / bumper cover substitute real parts
-        const kk = new StaticBatch(cg, mats);
-        if (i === 3) {
-          kk.add(new RoundedBoxGeometry(0.52, 0.15, 1.18, 3, 0.06), 'black', 0, 4.98, 0);
-          for (const sx of [-0.42, -0.14, 0.14, 0.42]) kk.add(new RoundedBoxGeometry(0.20, 0.62, 0.14, 3, 0.05), 'black', sx, 5.36, -0.20, 0.30, 0, 0);
-          kk.boxAt(1.2, 0.05, 0.08, 'stripeOrange', 0, 4.90, 0.55, 0, 0, 0, false, false);
-        } else {
-          kk.add(new RoundedBoxGeometry(0.66, 0.30, 1.62, 3, 0.12), 'offWhite', 0, 4.86, 0);
-          kk.boxAt(1.6, 0.1, 0.6, 'graphite', 0, 4.70, 0.18);
-        }
-        kk.flush();
+        const w = new THREE.Group();
+        const cm = makeCockpitModule(); cm.scale.setScalar(0.82); cm.position.set(0.045, 0.34, 0); w.add(cm);
+        w.position.set(0, DECK_Y, 0); cg.add(w);
+      } else if (i === 3) {
+        const w = new THREE.Group();
+        const rb = makeRearBench(); rb.scale.setScalar(0.95); rb.position.set(0.935, -0.5, 0); w.add(rb);
+        w.position.set(0, DECK_Y, 0); cg.add(w);
+      } else {
+        const w = new THREE.Group();
+        const fb = makeFrontBumper(null); fb.position.set(-2.15, -0.2, 0); w.add(fb);
+        w.position.set(0, DECK_Y, 0); cg.add(w);
       }
       cg.position.set(250, 0, 10.8); g.add(cg);
       emsCarriers.push({ cg, phase: i / 5, x: 250 });
@@ -370,10 +427,11 @@ export function buildAssembly(ctx) {
       else x = slotX[slot] + (slotX[slot + 1] - slotX[slot]) * e;
       c.cg.position.set(x, CAR_BASE_Y + (local < MOVE_FRAC ? Math.sin(e * Math.PI) * 0.012 : 0), zLine);
       c.cg.visible = x > 250.2 && x < 459.0;
-      // progressive stage: move at slot k → stage k ; wait after arrival at slot k → stage k-1 until STAGE_T ; then stage k
-      let stage;
-      if (local >= STAGE_T) stage = slot; else if (local < MOVE_FRAC) stage = slot; else stage = Math.max(0, slot - 1);
-      if (slot === 0) stage = 0;
+      // progressive build: station n = slotX[slot+1]; keep the completed stage (slot) on arrival, then reveal the newly installed stage once the station tooling releases it
+      const rel = STAGE_RELEASE[Math.min(7, slot + 1)];
+      let stage = local >= rel ? slot + 1 : slot;
+      if (slot >= NS - 1) stage = 7;
+      stage = Math.max(0, Math.min(7, stage));
       const lite = !!ctx.lodLite;
       if (stage !== c.stage || lite !== c.lite) { c.stage = stage; c.lite = lite; c.carData.setStage(stage, lite); }
     }
@@ -404,19 +462,56 @@ export function buildAssembly(ctx) {
     if ((lineLocal > 0.23 && lineLocal < 0.50) || (lineLocal > 0.50 && lineLocal < 0.78)) { const s = servo(5); workV.x += s[0] * 0.6; workV.y += s[1] * 0.4; workV.z += s[2] * 0.4; }
     solveRobotIK(tireN, workV, { beta: -0.3, spin: (lineLocal > 0.23 && lineLocal < 0.40) ? t * 6 : (lineLocal > 0.50 && lineLocal < 0.68 ? t * 6 : 0) });
 
-    // ---- battery marriage AGV cycle (15 s)
-    const mu = frac(t / 15);
-    let agvZ, liftK;
-    if (mu < 0.16) { agvZ = lerp(24.9, 18.0, mu / 0.16); liftK = 0; }
-    else if (mu < 0.48) { agvZ = 18.0; liftK = (mu - 0.16) / 0.32; }
-    else if (mu < 0.52) { agvZ = 18.0; liftK = 1; }
-    else if (mu < 0.66) { agvZ = 18.0; liftK = 1 - (mu - 0.52) / 0.14; }
-    else { agvZ = lerp(18.0, 24.9, (mu - 0.66) / 0.34); liftK = 0; }
-    const packY = lerp(0.70, CAR_Y + 0.115, liftK);
+    // ---- battery marriage AGV: one lift per car arrival, synced to the 7.5 s station takt
+    const marT = frac(gph * NS);
+    let agvZ;
+    if (marT < 0.20) agvZ = 24.9;
+    else if (marT < 0.33) agvZ = lerp(24.9, 18.0, smoothstep(0.20, 0.33, marT));
+    else if (marT < 0.62) agvZ = 18.0;
+    else if (marT < 0.78) agvZ = lerp(18.0, 24.9, smoothstep(0.62, 0.78, marT));
+    else agvZ = 24.9;
+    let liftK;
+    if (marT >= 0.33 && marT < 0.46) liftK = smoothstep(0.33, 0.46, marT);
+    else if (marT >= 0.46 && marT < 0.52) liftK = 1;
+    else if (marT >= 0.52 && marT < 0.62) liftK = 1 - smoothstep(0.52, 0.62, marT);
+    else liftK = 0;
+    const PACK_REST_Y = M_DECK_TOP + 0.085;   // platform 0.06 + pack lowest point 0.025 above its origin → 0.7875
+    const PACK_MATE_Y = CAR_Y + 0.115;        // pack tabs seat against the underbody battery rails (matches buildAsmBattery)
+    const liftPackY = lerp(PACK_REST_Y, PACK_MATE_Y, liftK);
+    let packY, packVis;
+    if (marT >= 0.78 && marT < 0.90) { packY = lerp(2.60, PACK_REST_Y, smoothstep(0.78, 0.90, marT)); packVis = true; } // gantry lowers next pack
+    else if (marT >= 0.52 && marT < 0.78) { packY = liftPackY; packVis = false; } // transferred to the car at STAGE_T 0.52; platform lowers empty
+    else { packY = liftPackY; packVis = true; }
     mAgv.position.set(366, 0.08, agvZ);
+    mDeckPlate.position.set(366, 0.69, agvZ);
+    mPlate.position.set(366, liftPackY - 0.055, agvZ);
     mPack.position.set(366, packY, agvZ);
-    mPlate.position.set(366, packY - 0.06, agvZ);
-    mPack.visible = mAgv.visible = mPlate.visible = true;
+    mPack.visible = packVis;
+    // scissor X-links run from the AGV deck top (0.7025) up to the platform underside
+    const platBottom = liftPackY - 0.085;
+    const H = Math.max(0.02, platBottom - M_DECK_TOP);
+    const armLen = Math.hypot(1.24, H), ang = Math.atan2(H, 1.24), midY = M_DECK_TOP + H / 2;
+    for (const a of mScissorArms) {
+      a.arm.position.set(366, midY, agvZ + a.sz);
+      a.arm.rotation.z = a.dir > 0 ? ang : Math.PI - ang;
+      a.arm.scale.set(armLen, 1, 1);
+    }
+    mScissorPin.position.set(366, midY, agvZ);
+    for (const r of mRams) {
+      r.collar.position.set(366 + r.dx, M_DECK_TOP + 0.017, agvZ + r.dz);
+      r.rod.position.set(366 + r.dx, M_DECK_TOP + H / 2, agvZ + r.dz);
+      r.rod.scale.y = H; r.rod.visible = H > 0.04;
+    }
+    // overhead loading gantry head rides on the pack while lowering it, releases at 0.90 and retracts
+    let loadPackY;
+    if (marT >= 0.78 && marT < 0.90) loadPackY = packY;
+    else if (marT >= 0.90 && marT < 0.98) loadPackY = lerp(PACK_REST_Y, 2.60, smoothstep(0.90, 0.98, marT));
+    else loadPackY = 2.60;
+    const headY = loadPackY + 0.60;
+    mLoadHead.position.set(366, headY, 24.9);
+    mLoadHook.position.set(366, headY + 0.16, 24.9);
+    const rodBot = headY + 0.27, rodLen = Math.max(0.05, 4.24 - rodBot);
+    mLoadRod.scale.y = rodLen; mLoadRod.position.set(366, rodBot + rodLen / 2, 24.9);
 
     // ---- AGV fleet
     for (const ag of agvs) {

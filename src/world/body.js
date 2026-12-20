@@ -10,7 +10,7 @@ import { createWorker, animateWorker } from './people.js';
 import { motion } from '../core/motion.js';
 import {
   initParts, makeUnderbody, makeDoor, makeHood, makeRoof, makeStampedPart, makeFender,
-  createBiwCar, sideZ, roofY, roofHalfW,
+  createBiwCar, sideZ, roofY, roofHalfW, makeBiwSkid, BIW_SKID_BASE_Y, BIW_SKID_CAR_Y,
 } from './parts.js';
 
 // =============================================================================
@@ -58,7 +58,7 @@ export function buildBody(ctx) {
   const bns = new StaticBatch(g, mats);
 
   // ---------------------------------------------------------------- MAIN LINE LAYOUT
-  const lineZ = 32, startX = -216, stepX = 32, slotCount = 7, CAR_Y = 0.42, T_CYCLE = 49, MOVE = 0.30;
+  const lineZ = 32, startX = -216, stepX = 32, slotCount = 7, CAR_Y = BIW_SKID_CAR_Y, SKID_TOP_Y = BIW_SKID_BASE_Y, T_CYCLE = 49, MOVE = 0.30;
   const stationXs = [-184, -152, -120, -88, -56, -24];
   const subZ = -63;
 
@@ -105,28 +105,11 @@ export function buildBody(ctx) {
   }
 
   // ---------------------------------------------------------------- SKID + PROGRESSIVE BIW CARS
-  function buildBodySkid() {
-    const k = [];
-    const add = (w, h, d, mat, x, y, z) => k.push([new THREE.BoxGeometry(w, h, d), mat, x, y, z]);
-    add(5.3, 0.14, 2.26, 'steelDark', 0, 0.10, 0);
-    add(5.5, 0.10, 0.16, 'stripeOrange', 0, 0.19, 1.08); add(5.5, 0.10, 0.16, 'stripeOrange', 0, 0.19, -1.08);
-    add(4.2, 0.12, 0.5, 'steelBlue', 0, 0.20, 0);
-    for (const sx of [-1.85, 1.85]) for (const sz of [-0.60, 0.60]) {
-      add(0.2, 0.62, 0.2, 'steelBlue', sx, 0.50, sz);
-      add(0.32, 0.10, 0.30, 'safetyYellow', sx, 0.80, sz);
-      add(0.34, 0.06, 0.34, 'graphite', sx, 0.20, sz);
-    }
-    for (const sx of [-2.55, 2.55]) { add(0.28, 0.30, 0.4, 'machineDark', sx, 0.24, 0); add(0.12, 0.12, 0.16, 'ledAmber', sx + Math.sign(sx) * 0.17, 0.30, 0); }
-    const gs = new THREE.Group(); const bb = new StaticBatch(gs, mats);
-    for (const [geo, mat, x, y, z] of k) bb.add(geo, mat, x, y, z);
-    bb.flush();
-    return gs;
-  }
-  const skidTemplate = buildBodySkid();
+  const skidTemplate = makeBiwSkid();
   const carLine = [];
   for (let i = 0; i < slotCount; i++) {
     const cg = new THREE.Group(); cg.name = 'BiwCarrier';
-    const sk = skidTemplate.clone(true); cg.add(sk);
+    const sk = skidTemplate.clone(true); sk.position.y = SKID_TOP_Y; cg.add(sk);
     const biw = createBiwCar({ paint: null, glass: false, cast: true });
     biw.group.position.set(0, CAR_Y, 0);
     cg.add(biw.group);
@@ -361,18 +344,30 @@ export function buildBody(ctx) {
       grp.add(dd.door);
       grp.position.set(ds.x - ds.dcx, 0.42, -63);
       g.add(grp);
-      // carrier + roller bed
+      // door carrier jig + shared roller bed: door is clamped on its real lower hem (world y = 0.42 + 0.40 = 0.82)
+      const zC = -62.17; // door skin plane in vehicle coords (grp z -63 + door z 0.63..1.02 → -62.37..-61.98)
       const k = new StaticBatch(g, mats);
-      for (const dx of [-1.25, 1.25]) for (const dz of [-0.55, 0.55]) {
-        k.boxAt(0.16, 1.25, 0.16, 'rackOrange', ds.x + dx, 0.63, -63.15 + dz * 0.35);
-        k.cylAt(0.07, 0.07, 0.12, 10, 'rubber', ds.x + dx, 0.09, -63.15 + dz * 0.42, 0, 0, Math.PI / 2);
+      // fixed frame posts either side and top clamp beam (behind the outer skin)
+      for (const dx of [-1.25, 1.25]) k.boxAt(0.22, 2.05, 0.22, 'rackOrange', ds.x + dx, 1.025, zC - 0.18);
+      k.boxAt(2.72, 0.24, 0.24, 'rackOrange', ds.x, 2.02, zC - 0.18);
+      k.boxAt(2.72, 0.18, 0.20, 'rackOrange', ds.x, 0.40, zC);
+      k.boxAt(2.72, 0.14, 0.14, 'rackOrange', ds.x, 0.52, zC - 0.18);
+      // yellow locating pads + graphite insulators under the door hem (pad top = 0.82)
+      for (const dx of [-0.40, 0.40]) {
+        k.boxAt(0.30, 0.32, 0.44, 'safetyYellow', ds.x + dx, 0.66, zC);
+        k.boxAt(0.36, 0.06, 0.50, 'graphite', ds.x + dx, 0.50, zC);
+        k.cylAt(0.035, 0.035, 0.08, 8, 'chrome', ds.x + dx, 0.85, zC); // locating pin into hem
       }
-      k.boxAt(2.8, 0.18, 0.22, 'rackOrange', ds.x, 1.26, -63.2);
-      k.boxAt(2.8, 0.16, 0.20, 'rackOrange', ds.x, 0.40, -63.05);
-      for (const dx of [-0.95, 0, 0.95]) k.boxAt(0.26, 0.26, 0.42, 'safetyYellow', ds.x + dx, 0.40, -63.05);
-      // roller conveyor bed below
-      k.boxAt(13.0, 0.24, 1.8, 'steelBlue', -111.5, 0.18, -63.0);
-      for (let rx = -134; rx <= -90; rx += 2.2) k.cylAt(0.1, 0.1, 1.7, 10, 'steelLight', rx, 0.34, -63.0, 0, 0, Math.PI / 2);
+      // toggle clamps gripping both door edges at beltline height
+      for (const sgn of [-1, 1]) {
+        k.boxAt(0.74, 0.10, 0.10, 'steelBlue', ds.x + sgn * 0.92, 1.22, zC);
+        k.boxAt(0.16, 0.20, 0.18, 'machineDark', ds.x + sgn * 0.63, 1.22, zC);
+        k.boxAt(0.10, 0.18, 0.34, 'safetyYellow', ds.x + sgn * 0.62, 1.22, zC + 0.12);
+        k.boxAt(0.05, 0.24, 0.05, 'stripeOrange', ds.x + sgn * 0.98, 1.40, zC, 0.35, 0, 0);
+      }
+      // shared roller conveyor bed under the door jigs
+      k.boxAt(13.0, 0.24, 1.8, 'steelBlue', -111.5, 0.18, zC);
+      for (let rx = -134; rx <= -90; rx += 2.2) k.cylAt(0.1, 0.1, 1.7, 10, 'steelLight', rx, 0.34, zC, 0, 0, Math.PI / 2);
       k.flush();
       doorFrames.push(grp);
     }
@@ -408,10 +403,19 @@ export function buildBody(ctx) {
     const fx0 = -48, fy0 = 0.52, fz0 = -63;
     const cell = { id: 'FLOOR', x: fx0, robots: [], mode: 'weld' };
     const pan = makeUnderbody(); pan.position.set(fx0, fy0, fz0); g.add(pan);
-    // pedestal jig
-    for (const dx of [-2.2, 2.2]) for (const dz of [-0.7, 0.7]) b.boxAt(0.24, 0.62, 0.24, 'rackOrange', fx0 + dx, 0.36, fz0 + dz);
-    b.boxAt(5.2, 0.16, 0.22, 'rackOrange', fx0, 0.62, fz0 + 0.7); b.boxAt(5.2, 0.16, 0.22, 'rackOrange', fx0, 0.62, fz0 - 0.7);
-    for (const dx of [-1.8, -0.6, 0.6, 1.8]) for (const dz of [-0.86, 0.86]) b.boxAt(0.26, 0.18, 0.3, 'safetyYellow', fx0 + dx, 0.66, fz0 + dz);
+    // pedestal locating jig: pads land on the real rail/floor undersides
+    // (front longitudinal rails bottom local 0.345 → world 0.865; rear floor & rails 0.3675 → world 0.8875)
+    for (const dz of [-0.44, 0.44]) {
+      b.boxAt(5.4, 0.14, 0.20, 'rackOrange', fx0, 0.15, fz0 + dz);
+      for (const dx of [-1.8, -0.6, 0.6, 1.8]) {
+        const padTop = dx > 0 ? 0.865 : 0.8875;
+        const padH = 0.10;
+        const postH = padTop - padH - 0.22;
+        b.boxAt(0.22, postH, 0.22, 'rackOrange', fx0 + dx, 0.22 + postH / 2, fz0 + dz);
+        b.boxAt(0.34, padH, 0.34, 'safetyYellow', fx0 + dx, padTop - padH / 2, fz0 + dz);
+      }
+    }
+    for (const dx of [-1.8, 1.8]) b.boxAt(0.16, 0.12, 1.06, 'rackOrange', fx0 + dx, 0.14, fz0);
     addFloorLabel(g, 'FLOOR PAN 地板分总成 · 纵梁/横梁/轮罩', -48, -54.6, 18, 2.0, '#f5d76e', 0.9, 0, 700);
     addStationBoard(-48, -58.1, 4.9, '地板分总成 FLOOR PAN', 'SUB-03', '#ff7a3d', [
       { label: '地板在制', value: '42 件' }, { label: '定位精度', value: '±0.08 mm' }, { label: '副线节拍', value: '56 s' },
@@ -442,11 +446,13 @@ export function buildBody(ctx) {
   const closureCarriers = [];
   {
     // templates of real parts (centred & scaled for hanging display)
+    // centred so each panel's top edge lands under the yellow clamp bar (bar bottom 4.62; part origin y 4.52):
+    //   hood top 4.69 · front door top 4.66 · roof top 4.62 · rear door top 4.66
     const templates = [];
     { const w = new THREE.Group(); const h = makeHood(null); h.position.set(-1.67, -0.94, 0); w.add(h); w.scale.setScalar(1.28); templates.push(w); }
-    { const w = new THREE.Group(); const d = makeDoor({ front: true, side: 1, paint: null, glass: false }).door; d.position.set(-0.53, -1.0, 0); w.add(d); w.scale.setScalar(1.28); templates.push(w); }
-    { const w = new THREE.Group(); const rf = makeRoof(null); rf.position.set(0.44, -1.66, 0); w.add(rf); w.scale.setScalar(1.34); templates.push(w); }
-    { const w = new THREE.Group(); const d = makeDoor({ front: false, side: 1, paint: null, glass: false }).door; d.position.set(0.66, -1.0, 0); w.add(d); w.scale.setScalar(1.28); templates.push(w); }
+    { const w = new THREE.Group(); const d = makeDoor({ front: true, side: 1, paint: null, glass: false }).door; d.position.set(-0.53, -1.34, -0.745); w.add(d); w.scale.setScalar(1.28); templates.push(w); }
+    { const w = new THREE.Group(); const rf = makeRoof(null); rf.position.set(0.44, -1.593, 0); w.add(rf); w.scale.setScalar(1.34); templates.push(w); }
+    { const w = new THREE.Group(); const d = makeDoor({ front: false, side: 1, paint: null, glass: false }).door; d.position.set(0.66, -1.47, -0.835); w.add(d); w.scale.setScalar(1.28); templates.push(w); }
     for (let i = 0; i < 6; i++) {
       const cg = new THREE.Group();
       const hang = new StaticBatch(cg, mats);
@@ -533,11 +539,11 @@ export function buildBody(ctx) {
       const vis = x > -226 && x < 1.8;
       c.cg.visible = vis;
       carXs.push(vis ? x : null);
-      let stage;
-      if (local >= MOVE) stage = Math.min(5, slot + 1); else stage = Math.max(0, slot - 1);
+      // monotonic build: during transport the car keeps the stage completed at the station it just left; on arrival it gains the next sub-assembly
+      const stage = local < MOVE ? Math.min(5, slot) : Math.min(5, slot + 1);
       if (stage !== c.stage) { c.stage = stage; c.biw.setStage(stage); }
       // gentle rail sway while moving
-      c.cg.position.y = local < MOVE ? Math.sin(e * Math.PI) * 0.015 : 0;
+      c.cg.position.y = local < MOVE ? Math.sin(e * Math.PI) * 0.004 : 0;
     }
     const dwellX = (x0) => { for (const x of carXs) if (x !== null && Math.abs(x - x0) < 0.2) return x; return null; };
 

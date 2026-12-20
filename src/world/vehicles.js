@@ -452,13 +452,13 @@ export function createAGV({ payload = 'crate', accent = 0xff6426, led = 'ledCyan
   const key = payload;
   if (payload === 'battery') {
     pg = mergeAll([
-      geoAt(new THREE.BoxGeometry(2.3, 0.16, 1.42), 0, 0.78, 0),
-      geoAt(new THREE.BoxGeometry(2.16, 0.14, 1.28), 0, 0.93, 0),
-      geoAt(new THREE.BoxGeometry(0.1, 0.1, 0.4), 1.16, 0.86, 0.45),
+      geoAt(new THREE.BoxGeometry(2.3, 0.16, 1.42), 0, 0.68, 0),   // bottom on AGV deck top 0.60, top 0.76
+      geoAt(new THREE.BoxGeometry(2.16, 0.14, 1.28), 0, 0.83, 0),   // bottom 0.76, top 0.90
+      geoAt(new THREE.BoxGeometry(0.1, 0.1, 0.4), 1.16, 0.73, 0.45),
     ]);
     const mat = agvMats.payloads[key] || (agvMats.payloads[key] = new THREE.MeshStandardMaterial({ color: 0xaeb7be, roughness: 0.35, metalness: 0.7 }));
-    const mesh = new THREE.Mesh(pg, mat); mesh.position.y = 0.02; g.add(mesh);
-    const mod = new THREE.Mesh(mergeAll([geoAt(new THREE.BoxGeometry(1.9, 0.06, 1.12), 0, 1.0, 0)]), V.black); g.add(mod);
+    const mesh = new THREE.Mesh(pg, mat); g.add(mesh);
+    const mod = new THREE.Mesh(mergeAll([geoAt(new THREE.BoxGeometry(1.9, 0.06, 1.12), 0, 0.93, 0)]), V.black); g.add(mod);
   } else if (payload === 'crate') {
     if (!agvMats.payloads.crate) agvMats.payloads.crate = new THREE.MeshStandardMaterial({ color: 0x3e6f9e, roughness: 0.55, metalness: 0.1 });
     const c1 = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.85, 1.1), agvMats.payloads.crate); c1.position.set(0.48, 1.02, 0); g.add(c1);
@@ -472,27 +472,27 @@ export function createAGV({ payload = 'crate', accent = 0xff6426, led = 'ledCyan
     ]), V.rimMat); g.add(mot);
     const inv = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.24, 0.55), V.robotOrange); inv.position.set(0.62, 1.36, 0); g.add(inv);
   } else if (payload === 'pallet') {
-    const pal = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 1.25), V.wood); pal.position.y = 0.7; g.add(pal);
+    const pal = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 1.25), V.wood); pal.position.y = 0.67; g.add(pal); // deck 0.60..0.74
     const cols = [0x3e6f9e, 0xe8e3d8, 0x6d8a5c, 0xc36a32];
     for (let i = 0; i < 4; i++) {
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.62, 0.54), getSimpleColoredMat(cols[i]));
-      box.position.set(i % 2 ? 0.52 : -0.52, 1.08, i < 2 ? 0.31 : -0.31); g.add(box);
+      box.position.set(i % 2 ? 0.52 : -0.52, 1.05, i < 2 ? 0.31 : -0.31); g.add(box); // bottom 0.74 on pallet
     }
   } else if (payload === 'seat') {
     const rack = new THREE.Mesh(mergeAll([
-      geoAt(new THREE.BoxGeometry(2.2, 0.1, 1.2), 0, 0.68, 0),
+      geoAt(new THREE.BoxGeometry(2.2, 0.1, 1.2), 0, 0.65, 0),       // base plate on deck 0.60..0.70
       geoAt(new THREE.BoxGeometry(2.2, 0.08, 0.08), 0, 1.45, 0.55),
       geoAt(new THREE.BoxGeometry(2.2, 0.08, 0.08), 0, 1.45, -0.55),
-      geoAt(new THREE.BoxGeometry(0.08, 0.8, 0.08), 1.05, 1.05, 0.55),
-      geoAt(new THREE.BoxGeometry(0.08, 0.8, 0.08), -1.05, 1.05, 0.55),
-      geoAt(new THREE.BoxGeometry(0.08, 0.8, 0.08), 1.05, 1.05, -0.55),
-      geoAt(new THREE.BoxGeometry(0.08, 0.8, 0.08), -1.05, 1.05, -0.55),
+      geoAt(new THREE.BoxGeometry(0.08, 0.75, 0.08), 1.05, 1.075, 0.55),
+      geoAt(new THREE.BoxGeometry(0.08, 0.75, 0.08), -1.05, 1.075, 0.55),
+      geoAt(new THREE.BoxGeometry(0.08, 0.75, 0.08), 1.05, 1.075, -0.55),
+      geoAt(new THREE.BoxGeometry(0.08, 0.75, 0.08), -1.05, 1.075, -0.55),
     ]), V.steelDark); g.add(rack);
     for (let i = 0; i < 2; i++) {
       const seat = new THREE.Mesh(mergeAll([
-        geoAt(new THREE.BoxGeometry(0.52, 0.16, 0.55), 0, 0.86, 0),
-        geoAt(new THREE.BoxGeometry(0.18, 0.62, 0.55), -0.27, 1.2, 0, 0, 0, 0.12),
-        geoAt(new THREE.BoxGeometry(0.2, 0.14, 0.36), -0.3, 1.62, 0),
+        geoAt(new THREE.BoxGeometry(0.52, 0.16, 0.55), 0, 0.78, 0), // cushion bottom rests on rack base 0.70
+        geoAt(new THREE.BoxGeometry(0.18, 0.62, 0.55), -0.27, 1.12, 0, 0, 0, 0.12),
+        geoAt(new THREE.BoxGeometry(0.2, 0.14, 0.36), -0.3, 1.54, 0),
       ]), V.black); seat.position.x = i ? 0.55 : -0.55; g.add(seat);
     }
   }
