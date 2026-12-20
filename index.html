@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#070b11" />
+    <meta name="description" content="AETHER MOTORS 曜驰智造 · 现代化汽车制造工厂 Three.js 数字孪生" />
+    <title>AETHER MOTORS · 曜驰智造 | 未来汽车工厂数字孪生</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1119'/%3E%3Cpath d='M14 46 30 16h6l15 30h-9l-3-7H26l-3 7h-9Zm15-14h8l-4-9-4 9Z' fill='%23ff6a2b'/%3E%3C/svg%3E" />
+    <script type="module" crossorigin src="./assets/index-VhPyvWzx.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/three-B3CiLs6G.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-D4Ff2G08.css">
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene" aria-label="现代化汽车制造工厂三维数字孪生"></canvas>
+      <div id="fx-vignette"></div>
+      <div id="beacon-layer"></div>
+      <div id="hotspot-layer"></div>
+
+      <header id="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 44 44" width="38" height="38">
+              <path d="M5 36 19 8h6l14 28h-9.2l-2.6-5.8H16.6L14 36H5Zm16.3-13.2h5.4L24 16.2l-2.7 6.6Z" fill="currentColor"/>
+              <path d="M33 8h6v7h-6z" fill="#37d5e6"/>
+            </svg>
+          </div>
+          <div class="brand-copy">
+            <div class="brand-name">AETHER<span>MOTORS</span></div>
+            <div class="brand-sub">曜驰智造 · 华东零碳旗舰工厂 <em>PLANT 01</em></div>
+          </div>
+        </div>
+
+        <div class="top-ticker" id="top-ticker">
+          <div class="ticker-live"><i></i>LIVE 数字孪生</div>
+          <div class="ticker-sep"></div>
+          <div class="ticker-item"><span>生产节拍</span><b id="tk-jph">58.0</b><small>JPH</small></div>
+          <div class="ticker-item"><span>今日下线</span><b id="tk-total">412</b><small>台</small></div>
+          <div class="ticker-item"><span>设备 OEE</span><b id="tk-oee">93.6</b><small>%</small></div>
+          <div class="ticker-item"><span>在线机器人</span><b id="tk-robots">286</b><small>台</small></div>
+          <div class="ticker-item green"><span>绿电占比</span><b id="tk-green">63.8</b><small>%</small></div>
+        </div>
+
+        <div class="top-actions">
+          <button class="pill" id="btn-mode" title="当前：剖视模式（屋面已隐去）— 点击切换实景，显示完整屋顶与光伏">
+            <svg viewBox="0 0 24 24" width="15" height="15"><path d="M3 20V9.5L12 4l9 5.5V20h-6v-6H9v6H3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+            <span>剖视模式 · 隐去屋顶</span>
+          </button>
+          <button class="pill" id="btn-time" title="切换时间">
+            <svg viewBox="0 0 24 24" width="15" height="15"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <span>日间</span>
+          </button>
+          <button class="pill pill-accent" id="btn-tour" title="自动巡览全部车间">
+            <svg viewBox="0 0 24 24" width="15" height="15"><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor"/></svg>
+            <span>自动巡览</span>
+          </button>
+          <button class="icon-btn" id="btn-sound" title="工厂环境音" aria-label="声音开关">
+            <svg viewBox="0 0 24 24" width="17" height="17"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4v-5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          </button>
+          <button class="icon-btn only-mobile" id="btn-nav" title="导航" aria-label="展开导航">
+            <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 7h16M4 12h16M4 17h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </button>
+          <button class="icon-btn only-mobile" id="btn-panel" title="面板" aria-label="展开数据面板">
+            <svg viewBox="0 0 24 24" width="18" height="18"><rect x="4" y="4" width="16" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M14 4v16" stroke="currentColor" stroke-width="1.7"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <aside id="left-nav" aria-label="车间导航">
+        <div class="nav-head">
+          <span>工厂导航</span><small>PLANT MAP</small>
+        </div>
+        <div id="nav-list"></div>
+        <div class="nav-foot">
+          <div class="nav-legend"><i class="dot-run"></i>全线运行 <span>·</span> <i class="dot-plan"></i>计划换型</div>
+          <div class="nav-plant-code">P01 / CN-EAST · 1,360 × 780 m</div>
+        </div>
+      </aside>
+
+      <section id="right-panel" aria-label="车间实时数据">
+        <div id="panel-content"></div>
+      </section>
+
+      <div id="equip-card" class="hidden" aria-live="polite"></div>
+
+      <div id="process-dock">
+        <div class="dock-label"><span>工艺流程</span><small>PROCESS FLOW</small></div>
+        <div id="process-strip"></div>
+      </div>
+
+      <div id="tour-banner" class="hidden">
+        <div class="tour-index" id="tour-index">01 / 09</div>
+        <div class="tour-copy">
+          <div class="tour-title" id="tour-title">厂区总览</div>
+          <div class="tour-sub" id="tour-sub">AETHER MOTORS · 华东零碳旗舰工厂</div>
+        </div>
+        <div class="tour-progress"><i id="tour-progress-bar"></i></div>
+        <button id="tour-exit" class="tour-exit">退出巡览 <kbd>ESC</kbd></button>
+      </div>
+
+      <div id="hint-bar">
+        <span><kbd>左键</kbd> 旋转</span><span><kbd>右键</kbd> 平移</span><span><kbd>滚轮</kbd> 缩放</span><span><kbd>1-9</kbd> 切换车间</span>
+      </div>
+
+      <div id="toast"></div>
+
+      <div id="loader">
+        <div class="loader-bg-grid"></div>
+        <div class="loader-inner">
+          <div class="loader-top">
+            <div class="loader-logo">
+              <svg viewBox="0 0 44 44" width="54" height="54"><path d="M5 36 19 8h6l14 28h-9.2l-2.6-5.8H16.6L14 36H5Zm16.3-13.2h5.4L24 16.2l-2.7 6.6Z" fill="#ff6a2b"/><path d="M33 8h6v7h-6z" fill="#37d5e6"/></svg>
+              <div>
+                <div class="loader-brand">AETHER<span>MOTORS</span></div>
+                <div class="loader-brand-sub">曜驰智造 · 华东零碳旗舰工厂</div>
+              </div>
+            </div>
+            <div class="loader-code">DIGITAL TWIN<br/>BUILD 2026.12</div>
+          </div>
+          <div class="loader-main">
+            <div class="loader-kicker">THREE.JS INDUSTRIAL DIGITAL TWIN</div>
+            <h1>正在构建<span>未来汽车制造工厂</span></h1>
+            <p class="loader-desc">冲压 · 焊装 · 涂装 · 总装 · 三电 · 物流 · 质量 · 能源 —— 全流程 1:1 米制活态工程场景 · IK 机器人焊装/装配 · 真实零部件 · AGV/人员实时联动</p>
+            <div class="loader-bar"><i id="loader-fill"></i></div>
+            <div class="loader-meta">
+              <span id="loader-step">初始化渲染内核…</span>
+              <b id="loader-pct">0%</b>
+            </div>
+            <div class="loader-log" id="loader-log"></div>
+          </div>
+          <div class="loader-foot">
+            <div><span>场景尺度</span><b>1 单位 = 1 米</b></div>
+            <div><span>规划产能</span><b>300,000 辆 / 年</b></div>
+            <div><span>生产节拍</span><b>58 JPH · 双班制</b></div>
+            <div><span>零碳目标</span><b>2030 运营碳中和</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="fatal" class="hidden"></div>
+    </div>
+  </body>
+</html>
