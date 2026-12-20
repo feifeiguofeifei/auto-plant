@@ -275,3 +275,18 @@ $env:PLANT_URL='http://localhost:5173/'; npm run motions   # 重新生成 docs/M
 - **可视化范围**：3D 中 61 台六轴机器人为主设备可视模型（其中 56 台为 IK 驱动，其余 5 台为冲压线搬运机器人），KPI 中 286 台为全厂机器人总数；动态 AGV 17 台 + 1 台电池合装举升 AGV，KPI 中 132 台为全厂车队规模；其余设备以统计值/机柜/管线示意或归并表达。
 - **零部件建模边界**：零部件为程序化工程近似（分块、厚度、倒角、加强筋、孔洞、轮胎花纹、轮辐、灯组、电池模组/铜排/电驱绕组、座椅/仪表台/屏幕等均可见），**不是 CAD 曲面级复刻**；IK 为解析解（固定肘部分支），不含碰撞规避、柔性件变形、焊点熔池等微观物理。总装零件在机器人送达时刻（`local ≥ 0.52`）显现，停走线整线同步移动。
 - **Next steps**：可进一步接入实时 WebSocket/MQTT 数据、GLTF 设备细模、WebGPU 渲染器、数字孪生告警联动、VR 巡检与多用户协同标注。
+
+---
+
+## 10. GitHub Pages 部署
+
+- **在线地址**：https://feifeiguofeifei.github.io/auto-plant/
+- **源码仓库**：https://github.com/feifeiguofeifei/auto-plant （`main` 分支；页面由 `gh-pages` 分支提供）
+- **构建方式**：`vite.config.js` 使用相对路径 `base: './'`，因此可直接部署在项目子路径 `/auto-plant/` 下；无后端、无运行时外部请求。
+- **更新发布**：
+
+```powershell
+npm run deploy   # = npm run build → 生成 dist/.nojekyll → gh-pages -d dist --dotfiles 推送到 gh-pages 分支
+```
+
+- **验证（2026-12-20，线上实测）**：`https://feifeiguofeifei.github.io/auto-plant/` 返回 HTTP 200；Edge WebGL2 无头加载后 `window.__READY === true`、`window.__plant.motions().length === 74`、静态资源 4xx/5xx 为 0、console/page error 为 0；实机截图见 [docs/screenshots/07-github-pages-live.png](docs/screenshots/07-github-pages-live.png)。Pages 从 `gh-pages` 分支（`/`）发布，已含 `.nojekyll` 以跳过 Jekyll 处理。
