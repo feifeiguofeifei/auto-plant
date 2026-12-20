@@ -1,0 +1,29 @@
+{
+  "name": "aether-auto-plant",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AETHER MOTORS 曜驰智造 · 现代化汽车制造工厂 Three.js 数字孪生",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "qa": "node scripts/qa.mjs",
+    "shots": "node scripts/final-shots.mjs",
+    "drawings": "node scripts/make-drawings.mjs",
+    "equip": "node scripts/equip-shots.mjs",
+    "motions": "node scripts/motion-audit.mjs",
+    "audit": "node scripts/qa.mjs",
+    "deploy": "node scripts/deploy.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "gh-pages": "^6.3.0",
+    "playwright-core": "^1.56.1",
+    "vite": "^7.1.7"
+  }
+}
