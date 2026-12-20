@@ -347,4 +347,4 @@ $env:PLANT_URL='http://localhost:5173/'; npm run motions   # 重新生成 docs/M
 npm run deploy   # = npm run build → 生成 dist/.nojekyll → gh-pages -d dist --dotfiles 推送到 gh-pages 分支
 ```
 
-- **验证（2026-12-20，线上实测）**：`https://feifeiguofeifei.github.io/auto-plant/` 返回 HTTP 200；Edge WebGL2 无头加载后 `window.__READY === true`、`window.__plant.motions().length === 74`、静态资源 4xx/5xx 为 0、console/page error 为 0；实机截图见 [docs/screenshots/07-github-pages-live.png](docs/screenshots/07-github-pages-live.png)。Pages 从 `gh-pages` 分支（`/`）发布，已含 `.nojekyll` 以跳过 Jekyll 处理。
+- **验证（2026-12-21，工装复刻版本重新发布后线上实测；gh-pages 提交 `ab3b343`）**：`https://feifeiguofeifei.github.io/auto-plant/` 返回 HTTP 200；Edge WebGL2 无头加载后 `window.__READY === true`（冷启动就绪 15.6 s）、`window.__plant.motions().length === 74`、总览远景 LOD 生效（`camera.layers.mask=1`, `lodLite=true`）、采样 2,016 Draw Call / 1.212 M 渲染三角形、测试机带外部负载时 29.6 fps（空载 49–57 fps 区间）、静态资源 4xx/5xx 为 0、console/page error 为 0；实机截图见 [docs/screenshots/07-github-pages-live.png](docs/screenshots/07-github-pages-live.png)。Pages 从 `gh-pages` 分支（`/`）发布，已含 `.nojekyll` 以跳过 Jekyll 处理。
